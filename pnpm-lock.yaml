@@ -169,9 +169,6 @@ importers:
       '@fontsource/golos-text':
         specifier: ^6.0.0
         version: 6.0.0
-      '@fontsource/oswald':
-        specifier: ^6.0.1
-        version: 6.0.1
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -392,9 +389,6 @@ packages:
 
   '@fontsource/golos-text@6.0.0':
     resolution: {integrity: sha512-3O+Rqo1qTKl25jxpUcQJXA/JkFuTSRXmy/q8gOa0W199NPBS/MO7LogFM8v6409VZFl4p5+Ecy3WWX+t5AaooA==}
-
-  '@fontsource/oswald@6.0.1':
-    resolution: {integrity: sha512-vt44zLwqbgalsA6uAcAaH6EwWaj4acHJ7A7r7NmhBXC2lUQtmSzZSp7NdDRwx1EhIkQEYDK9CdgEpEca1G2c7Q==}
 
   '@formatjs/fast-memoize@3.1.8':
     resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
@@ -2655,8 +2649,6 @@ snapshots:
   '@floating-ui/utils@0.2.13': {}
 
   '@fontsource/golos-text@6.0.0': {}
-
-  '@fontsource/oswald@6.0.1': {}
 
   '@formatjs/fast-memoize@3.1.8': {}
 

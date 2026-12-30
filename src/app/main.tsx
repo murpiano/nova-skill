@@ -1,7 +1,5 @@
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import { App } from './app'
-import '@fontsource/oswald/cyrillic-500.css'
-import '@fontsource/oswald/latin-500.css'
 import '@fontsource/golos-text/cyrillic-400.css'
 import '@fontsource/golos-text/cyrillic-500.css'
 import '@fontsource/golos-text/latin-400.css'
