@@ -14,6 +14,7 @@ import {
 } from '@/shared/ui/dialog'
 import { calculateStaffing } from '@/features/staffing/model'
 import { format, funnels, periods, stages } from './data'
+import { FocusReport, FocusSection } from './focus-section'
 
 const statusNames = { deficit: 'Дефицит', balance: 'Баланс', reserve: 'Резерв' }
 
@@ -121,26 +122,37 @@ function Demand() {
   const [period, setPeriod] = useState('august')
   const month = periods.find((item) => item.id === period)!
   return (
-    <section
+    <FocusSection
       id="demand"
       className="analysis-section"
-      aria-labelledby="demand-title"
+      label={`Динамика спроса / ${month.name}`}
+      title="Спрос растёт."
+      summary={
+        <>
+          <span data-testid="summary-warm">{month.warm}</span>
+          <small>
+            тёплых / <span data-testid="summary-hot">{month.hot}</span> горячих
+            в день
+          </small>
+        </>
+      }
     >
-      <span className="eyebrow">Динамика спроса</span>
-      <div className="section-title">
-        <h2 id="demand-title">Спрос растёт.</h2>
+      <div className="demand-controls">
         <span className="change-label">
           {month.id === 'june'
             ? 'Базовый месяц'
             : `+${format((month.warm / periods[0].warm - 1) * 100)}% к июню`}
         </span>
+        <SegmentedControl
+          label="Период наблюдения"
+          value={period}
+          onChange={setPeriod}
+          options={periods.map((item) => ({
+            value: item.id,
+            label: item.name,
+          }))}
+        />
       </div>
-      <SegmentedControl
-        label="Период наблюдения"
-        value={period}
-        onChange={setPeriod}
-        options={periods.map((item) => ({ value: item.id, label: item.name }))}
-      />
       <dl className="demand-kpis" aria-live="polite" aria-atomic="true">
         <div>
           <dd data-testid="warm-kpi">{month.warm}</dd>
@@ -191,19 +203,24 @@ function Demand() {
           </p>
         </div>
       </details>
-    </section>
+    </FocusSection>
   )
 }
 
 function Response() {
   return (
-    <section
+    <FocusSection
       id="response"
       className="analysis-section response-section"
-      aria-labelledby="response-title"
+      label="Скорость ответа"
+      title="Контакты ждут."
+      summary={
+        <>
+          <span>8 ч 40 мин</span>
+          <small>медиана первого касания</small>
+        </>
+      }
     >
-      <span className="eyebrow">Скорость ответа</span>
-      <h2 id="response-title">Контакты ждут.</h2>
       <div className="response-lead">
         <strong>
           8 <small>ч</small> 40 <small>мин</small>
@@ -267,7 +284,7 @@ function Response() {
           </p>
         </div>
       </details>
-    </section>
+    </FocusSection>
   )
 }
 
@@ -275,15 +292,24 @@ function Funnel() {
   const [funnel, setFunnel] = useState<'warm' | 'hot'>('hot')
   const current = funnels[funnel]
   return (
-    <section
+    <FocusSection
       id="funnel"
       className="section funnel-section"
-      aria-labelledby="funnel-title"
+      label="Приоритет пилота"
+      title="Горячие заявки – первый приоритет"
+      summary={
+        <>
+          <span>{current.values[3]}%</span>
+          <small>
+            {current.name.toLowerCase()}
+            <br />
+            полных оплат за 14 дней
+          </small>
+        </>
+      }
     >
       <div className="section-heading">
         <div>
-          <span className="eyebrow">Приоритет пилота</span>
-          <h2 id="funnel-title">Горячие заявки – первый приоритет</h2>
           <p>
             Путь от обращения до полной оплаты за 14 дней. Каждый сегмент
             начинается со 100 контактов.
@@ -333,7 +359,7 @@ function Funnel() {
         Это разные сегменты. Разница конверсий не доказывает влияние скорости
         ответа.
       </p>
-    </section>
+    </FocusSection>
   )
 }
 
@@ -347,15 +373,22 @@ function StaffingCalculator() {
     Number(extra),
   )
   return (
-    <section
+    <FocusSection
       id="team"
       className="section staffing-section"
-      aria-labelledby="team-title"
+      label="Модель команды"
+      title="Посчитаем людей."
+      summary={
+        <>
+          <span>
+            {result.baseHeadcount}–{result.reserveHeadcount}
+          </span>
+          <small>штат для полного покрытия</small>
+        </>
+      }
     >
       <div className="section-heading">
         <div>
-          <span className="eyebrow">Модель команды</span>
-          <h2 id="team-title">Посчитаем людей.</h2>
           <p>
             Модель полного покрытия: 48 часов работы в день, 7 полезных часов на
             человека. Размер пилота определяем отдельно.
@@ -504,7 +537,7 @@ function StaffingCalculator() {
           </p>
         </div>
       </details>
-    </section>
+    </FocusSection>
   )
 }
 
@@ -556,62 +589,69 @@ export function Report() {
             <EveningInsight />
           </div>
         </section>
-        <div className="analysis-grid">
-          <Demand />
-          <Response />
-        </div>
-        <Funnel />
-        <StaffingCalculator />
-        <section
-          id="decision"
-          className="section decision-section"
-          aria-labelledby="decision-title"
-        >
-          <div>
-            <span className="eyebrow">Следующий шаг</span>
-            <h2 id="decision-title">Что проверить в пилоте</h2>
-            <p>
-              Подрядчик остаётся на подхвате, пока своя команда проходит
-              проверку.
-            </p>
+        <FocusReport>
+          <div className="analysis-grid">
+            <Demand />
+            <Response />
           </div>
-          <ol className="decision-steps">
-            <li>
-              <span>01</span>
-              <div>
-                <h3>Закрыть вечер</h3>
-                <p>
-                  18:30–22:30. Согласовать срок ответа человека и выделить
-                  горячие заявки в отдельную очередь.
-                </p>
-              </div>
-            </li>
-            <li>
-              <span>02</span>
-              <div>
-                <h3>Сравнить результат</h3>
-                <p>
-                  Скорость ответа, оплаты за 14 дней и стоимость продажи на
-                  сопоставимых когортах.
-                </p>
-              </div>
-            </li>
-            <li>
-              <span>03</span>
-              <div>
-                <h3>Принять решение</h3>
-                <p>
-                  Расширять свою команду после подтверждения качества и
-                  экономической выгоды.
-                </p>
-              </div>
-            </li>
-          </ol>
-          <p className="decision-note">
-            Экономическая выгода пока не доказана: в данных нет зарплат,
-            комиссии подрядчика и маржи.
-          </p>
-        </section>
+          <Funnel />
+          <StaffingCalculator />
+          <FocusSection
+            id="decision"
+            className="section decision-section"
+            label="Следующий шаг"
+            title="Что проверить в пилоте"
+            summary={
+              <>
+                <span>3 шага</span>
+                <small>до решения о переходе</small>
+              </>
+            }
+          >
+            <div>
+              <p>
+                Подрядчик остаётся на подхвате, пока своя команда проходит
+                проверку.
+              </p>
+            </div>
+            <ol className="decision-steps">
+              <li>
+                <span>01</span>
+                <div>
+                  <h3>Закрыть вечер</h3>
+                  <p>
+                    18:30–22:30. Согласовать срок ответа человека и выделить
+                    горячие заявки в отдельную очередь.
+                  </p>
+                </div>
+              </li>
+              <li>
+                <span>02</span>
+                <div>
+                  <h3>Сравнить результат</h3>
+                  <p>
+                    Скорость ответа, оплаты за 14 дней и стоимость продажи на
+                    сопоставимых когортах.
+                  </p>
+                </div>
+              </li>
+              <li>
+                <span>03</span>
+                <div>
+                  <h3>Принять решение</h3>
+                  <p>
+                    Расширять свою команду после подтверждения качества и
+                    экономической выгоды.
+                  </p>
+                </div>
+              </li>
+            </ol>
+            <p className="decision-note">
+              Экономическая выгода пока не доказана: в данных нет зарплат,
+              комиссии подрядчика и маржи.
+            </p>
+          </FocusSection>
+        </FocusReport>
       </main>
       <footer className="site-footer">
         <span className="footer-wordmark">novaskill</span>

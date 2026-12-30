@@ -9,6 +9,9 @@
 }
 
 :root {
+  --motion-fast: 140ms;
+  --motion-base: 200ms;
+  --motion-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
   --background: #f6f5f8;
   --foreground: #242128;
   --card: #ffffff;
@@ -1649,5 +1652,390 @@ main,
   }
   .status {
     border: 1px solid CanvasText;
+  }
+}
+
+.focus-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 28px 36px 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.focus-toolbar button {
+  font-size: 12px;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  flex-shrink: 0;
+  padding-inline: 8px;
+}
+.touch-instruction {
+  display: none;
+}
+.focus-report .analysis-grid {
+  padding-block: 24px;
+  gap: 48px;
+}
+.focus-report[data-expanded='false'] .focus-section {
+  padding-block: 28px;
+}
+.focus-report[data-expanded='false'] .staffing-section {
+  border-bottom: 1px solid var(--border);
+}
+.focus-report[data-expanded='false'] .decision-section {
+  border-top: 0;
+}
+.focus-report[data-expanded='false'] .response-section {
+  padding-left: 44px;
+}
+.focus-heading {
+  margin: 0;
+}
+.focus-cover {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 22px;
+  align-items: center;
+  gap: 28px;
+  height: auto;
+  width: 100%;
+  padding: 0;
+  white-space: normal;
+  color: inherit;
+  text-align: left;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+}
+.focus-cover:hover {
+  background: transparent;
+}
+.focus-cover .eyebrow {
+  font-weight: 400;
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+.focus-heading-copy {
+  display: block;
+}
+.focus-title {
+  display: block;
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.8px;
+}
+.focus-summary {
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  gap: 5px;
+}
+.focus-summary > span {
+  font-size: 34px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: -1.3px;
+  font-variant-numeric: tabular-nums;
+}
+.focus-summary small {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.focus-cover .focus-open-icon {
+  width: 21px;
+  height: 21px;
+  color: var(--muted-foreground);
+  stroke-width: 1.3;
+  transition: transform var(--motion-fast) var(--motion-standard);
+}
+.focus-cover:hover .focus-open-icon,
+.focus-section[data-active='true'] .focus-open-icon {
+  transform: translate(2px, -2px);
+  color: var(--primary);
+}
+.analysis-grid .focus-cover {
+  grid-template-columns: minmax(0, 1fr) 22px;
+  gap: 20px;
+}
+.analysis-grid .focus-summary {
+  grid-column: 1;
+  grid-row: 2;
+}
+.analysis-grid .focus-open-icon {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}
+.funnel-section .focus-cover:hover .focus-open-icon,
+.funnel-section[data-active='true'] .focus-open-icon {
+  color: var(--hero-surface);
+}
+.focus-inline {
+  margin-top: 28px;
+}
+.focus-report[data-expanded='true'] .focus-cover {
+  display: block;
+  cursor: default;
+}
+.focus-report[data-expanded='true'] .focus-title {
+  font-size: 34px;
+}
+.focus-section.decision-section > .focus-inline {
+  display: block;
+}
+.focus-inline > div > p {
+  color: var(--muted-foreground);
+}
+.demand-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.demand-controls .segment {
+  order: -1;
+}
+.focus-panel {
+  z-index: 45;
+  width: min(900px, calc(100vw - 32px));
+  max-height: min(82dvh, var(--radix-popover-content-available-height));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow:
+    0 16px 70px #30243e26,
+    0 2px 8px #30243e0d;
+  transform-origin: var(--radix-popover-content-transform-origin);
+  animation: focus-reveal var(--motion-base) var(--motion-standard);
+}
+.focus-panel-demand,
+.focus-panel-response {
+  width: min(550px, calc(100vw - 32px));
+}
+.focus-panel-night {
+  background: var(--night);
+  color: white;
+  --muted-foreground: var(--night-muted);
+  --border: var(--night-line);
+}
+.focus-panel-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 26px;
+  background: inherit;
+  border-bottom: 1px solid var(--border);
+}
+.focus-panel-header h3 {
+  font-size: 26px;
+  letter-spacing: -0.8px;
+  line-height: 1.2;
+}
+.focus-panel-header .eyebrow {
+  font-size: 10px;
+  margin-bottom: 7px;
+}
+.focus-panel-header > button {
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+}
+.focus-panel-body {
+  padding: 24px 26px;
+}
+.focus-panel-body > .section-heading p {
+  margin-top: 0;
+}
+.focus-panel-body > .response-lead {
+  margin-top: 0;
+}
+.focus-panel-body > .chart-caption:last-child {
+  padding-top: 17px;
+  border-top: 1px solid var(--border);
+}
+.focus-panel-body > div > p {
+  color: var(--muted-foreground);
+}
+.focus-panel .decision-steps {
+  margin-top: 28px;
+}
+.focus-panel .staff-plan {
+  padding-left: 0;
+}
+.focus-panel-night .focus-panel-header > button:hover {
+  background: var(--night-line);
+  color: white;
+}
+@keyframes focus-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 850px) {
+  .focus-toolbar {
+    padding-inline: 8px;
+  }
+  .focus-report .analysis-grid {
+    gap: 28px;
+  }
+  .focus-report[data-expanded='false'] .response-section {
+    padding-left: 28px;
+  }
+  .focus-title {
+    font-size: 25px;
+  }
+  .focus-summary {
+    min-width: 150px;
+  }
+  .focus-summary > span {
+    font-size: 30px;
+  }
+  .focus-cover {
+    gap: 20px;
+  }
+  .focus-panel-body > .section-heading {
+    flex-direction: column;
+  }
+}
+@media (max-width: 600px) {
+  .focus-toolbar {
+    padding: 20px 8px 0;
+    align-items: start;
+    gap: 12px;
+    font-size: 11px;
+  }
+  /* Small screens use the viewport, not the space beside the trigger. */
+  [data-radix-popper-content-wrapper]:has(> .focus-panel) {
+    inset: 16px auto auto 16px !important;
+    transform: none !important;
+    width: calc(100vw - 32px);
+    min-width: 0 !important;
+  }
+  .focus-panel {
+    width: 100%;
+    max-height: calc(100dvh - 32px);
+  }
+  .focus-toolbar p {
+    max-width: 180px;
+  }
+  .focus-toolbar button {
+    font-size: 11px;
+    padding: 0;
+    min-height: 34px;
+    height: auto;
+  }
+  .focus-report .analysis-grid {
+    display: block;
+    padding-block: 8px 0;
+  }
+  .focus-report[data-expanded='false'] .focus-section {
+    padding-block: 25px;
+  }
+  .focus-report[data-expanded='false'] .response-section {
+    padding-left: 0;
+  }
+  .focus-cover,
+  .analysis-grid .focus-cover {
+    grid-template-columns: minmax(0, 1fr) 20px;
+    gap: 15px;
+  }
+  .focus-cover .eyebrow {
+    font-size: 9px;
+    margin-bottom: 8px;
+  }
+  .focus-title {
+    font-size: 25px;
+  }
+  .focus-summary,
+  .analysis-grid .focus-summary {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .focus-summary > span {
+    font-size: 24px;
+    white-space: nowrap;
+    letter-spacing: -0.7px;
+  }
+  .focus-summary small {
+    font-size: 10px;
+  }
+  .focus-cover .focus-open-icon {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .focus-report .funnel-section {
+    margin-block: 4px;
+  }
+  .focus-panel-header {
+    padding: 19px 18px;
+    gap: 12px;
+  }
+  .focus-panel-header h3 {
+    font-size: 23px;
+  }
+  .focus-panel-body {
+    padding: 20px 18px;
+  }
+  .focus-panel .native-segment label {
+    padding-inline: 10px;
+  }
+  .focus-panel-night .native-segment label {
+    padding-inline: 8px;
+  }
+  .focus-panel .funnel-layout {
+    gap: 24px;
+  }
+  .focus-panel .plan-control {
+    gap: 8px;
+  }
+  .focus-panel .plan-control .native-segment label {
+    padding-inline: 8px;
+  }
+  .focus-panel .calculator {
+    padding-inline: 14px;
+  }
+  .focus-panel .manager-control {
+    flex-wrap: wrap;
+  }
+  .focus-panel .headcount {
+    margin-top: 20px;
+  }
+  .focus-panel .workload strong {
+    font-size: 20px;
+  }
+}
+@media (hover: none) {
+  .hover-instruction {
+    display: none;
+  }
+  .touch-instruction {
+    display: inline;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
   }
 }
