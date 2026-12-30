@@ -1,0 +1,23 @@
+name: agent-trace-check
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Load repository policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: murpiano/murpiano-dx
+          ref: 072f7ec8df4a1f9aa367ddc50c0d92b4a702ff83
+          path: .repository-policy
+          persist-credentials: false
+      - name: Check published files and current commit
+        run: bash .repository-policy/skills/repo-cleanup/scan-traces.sh . --no-github
