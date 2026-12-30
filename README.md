@@ -25,7 +25,7 @@ The baseline assumes 48 useful working hours per day and 7 useful hours per mana
 
 The six-shift interpretation is available separately: 9 base employees or 10 with 20% extra capacity. Period selection changes observed demand, not the fixed workload assumption. Warm and hot populations are not added together because their overlap is unknown.
 
-The implementation uses React, TypeScript, Vite, Tailwind CSS and shadcn/ui primitives. Fonts are served with the application.
+The implementation uses React, TypeScript, Vite, Tailwind CSS and shadcn/ui primitives. The report is rendered to HTML at build time, then enhanced with interactive controls. Fonts are served with the application.
 
 ## Install
 

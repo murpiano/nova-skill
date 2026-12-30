@@ -6,6 +6,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist',
+      '.prerender',
       'node_modules',
       '.playwright-mcp',
       '.agents',

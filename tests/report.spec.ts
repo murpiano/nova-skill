@@ -110,6 +110,9 @@ test('has no accessibility violations, overflow or runtime errors', async ({
 }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
   await page.reload()
   await page.evaluate(() => document.fonts.ready)
   const results = await new AxeBuilder({ page })
@@ -129,4 +132,19 @@ test('has no accessibility violations, overflow or runtime errors', async ({
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   expect(errors).toEqual([])
+})
+
+test('serves the decision and baseline figures before JavaScript runs', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  await page.goto(baseURL!)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    'Свой отдел продаж.',
+  )
+  await expect(page.getByTestId('warm-kpi')).toHaveText('176')
+  await expect(page.getByTestId('base-staff')).toHaveText('10')
+  await context.close()
 })
