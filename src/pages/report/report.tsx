@@ -4,15 +4,9 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
-  Clock3,
-  Headphones,
   Info,
-  MessageCircle,
   Minus,
-  Moon,
-  Phone,
   Plus,
-  TrendingUp,
   Users,
 } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
@@ -29,6 +23,7 @@ import {
 } from '@/shared/ui/dialog'
 import { calculateStaffing } from '@/features/staffing/model'
 import { format, funnels, periods, stages } from './data'
+import { DemandClock } from './demand-clock'
 
 const statusNames = { deficit: 'Дефицит', balance: 'Баланс', reserve: 'Резерв' }
 
@@ -167,8 +162,12 @@ function StaffingCalculator() {
     >
       <div className="section-heading">
         <div>
-          <span className="eyebrow">Модель команды</span>
-          <h2 id="team-title">Сколько людей нужно на самом деле?</h2>
+          <span className="eyebrow">Соберите свою смену</span>
+          <h2 id="team-title">
+            Соберите смену.
+            <br />
+            Проверьте нагрузку.
+          </h2>
         </div>
         <p>
           Меняйте размер смены.
@@ -367,71 +366,63 @@ export function Report() {
           <span className="brand-dot" aria-hidden="true" />
         </a>
         <nav aria-label="Разделы отчёта">
-          <a href="#demand">Поток</a>
+          <a href="#demand">Спрос</a>
           <a href="#funnel">Воронка</a>
           <a href="#team">Команда</a>
         </nav>
-        <span className="header-date">
-          Июнь – август 2026 <span className="live-dot" aria-hidden="true" />
-        </span>
+        <a href="#decision" className="header-decision">
+          К решению <ArrowUpRight size={16} aria-hidden="true" />
+        </a>
       </header>
       <main id="report">
-        <section
-          id="top"
-          className="hero section"
-          aria-labelledby="report-title"
-        >
-          <div className="hero-content">
-            <span className="eyebrow">
-              <span className="tiny-rule" />
-              Отчёт для коммерческого директора
-            </span>
-            <h1 id="report-title">
-              Свой отдел продаж.
-              <br />
-              <span>Начать с пилота.</span>
-            </h1>
-            <p className="hero-description">
-              Спрос почти удвоился. Скорость ответа отстаёт.
-              <br className="desktop-break" /> Проверим, какой команде можно
-              доверить следующий этап роста.
-            </p>
-            <Recommendation />
+        <section id="top" className="hero" aria-labelledby="report-title">
+          <div className="hero-meta">
+            <span>Исследование отдела продаж</span>
+            <span>Июнь – август / 2026</span>
           </div>
-          <aside className="hero-verdict">
-            <div className="verdict-top">
-              <span>Главное за 30 секунд</span>
-              <ArrowUpRight size={22} aria-hidden="true" />
+          <div className="hero-layout">
+            <div className="hero-content">
+              <h1 id="report-title">
+                <span>Спрос</span>
+                <span>не по</span>
+                <span className="title-accent">расписанию.</span>
+              </h1>
+              <div className="hero-intro">
+                <span className="intro-arrow" aria-hidden="true">
+                  ↳
+                </span>
+                <p>
+                  Клиенты приходят вечером.
+                  <br />
+                  Медиана ответа – 8 ч 40 мин.
+                  <br />
+                  <b>Какой должна быть своя команда?</b>
+                </p>
+              </div>
+              <Recommendation />
             </div>
-            <p>
-              Менять нужно
-              <br />
-              <strong>
-                не только штат,
-                <br />
-                но и время работы.
-              </strong>
-            </p>
-            <div className="verdict-bottom">
-              <Moon size={21} aria-hidden="true" />
-              <span>
-                <b>64% контактов</b>
-                <br />
-                приходят с 18:30 до 22:30
-              </span>
-            </div>
-            <div className="evening-orbit" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </div>
-          </aside>
+            <DemandClock />
+          </div>
+          <div className="hero-bottom">
+            <span>Проверяем гипотезу: собственный отдел</span>
+            <a href="#demand">
+              От данных к решению <ArrowDown size={16} aria-hidden="true" />
+            </a>
+          </div>
         </section>
-        <section id="demand" className="section" aria-labelledby="demand-title">
+        <section
+          id="demand"
+          className="section demand-section"
+          aria-labelledby="demand-title"
+        >
           <div className="section-heading">
             <div>
-              <span className="eyebrow">Спрос и его ритм</span>
-              <h2 id="demand-title">Поток растёт. Вечер решает.</h2>
+              <span className="eyebrow">За три месяца</span>
+              <h2 id="demand-title">
+                Почти вдвое.
+                <br />
+                <span className="muted-title">Это уже другой поток.</span>
+              </h2>
             </div>
             <SegmentedControl
               label="Период наблюдения"
@@ -440,49 +431,40 @@ export function Report() {
               options={periods.map((p) => ({ value: p.id, label: p.name }))}
             />
           </div>
-          <div className="kpi-grid" aria-live="polite" aria-atomic="true">
-            <div className="kpi">
-              <div className="kpi-label">
-                Тёплых контактов в день <Users size={17} aria-hidden="true" />
-              </div>
-              <strong data-testid="warm-kpi">{month.warm}</strong>
-              <span className="kpi-foot">
-                {month.name} 2026{' '}
-                <span className="growth">
-                  {period === 0
-                    ? 'База сравнения'
-                    : `+${format((month.warm / 92 - 1) * 100)}% к июню`}
-                </span>
-              </span>
-            </div>
-            <div className="kpi">
-              <div className="kpi-label">
-                Горячих заявок в день{' '}
-                <TrendingUp size={17} aria-hidden="true" />
-              </div>
-              <strong data-testid="hot-kpi">{month.hot}</strong>
-              <span className="kpi-foot">
-                На 1 горячую{' '}
-                <b>≈ {format(month.warm / month.hot, 1)} тёплого контакта</b>
-              </span>
-            </div>
-            <div className="kpi">
-              <div className="kpi-label">
-                Первое касание <Clock3 size={17} aria-hidden="true" />
-              </div>
-              <strong className="time-kpi">
-                8<small>ч</small>40<small>мин</small>
-              </strong>
-              <span className="kpi-foot">
-                Медиана{' '}
-                <span className="warning-text">Ответ приходит поздно</span>
-              </span>
-            </div>
-          </div>
           <div className="demand-layout">
-            <div className="card chart-card">
+            <div
+              className="demand-ledger"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              <div className="ledger-period">
+                {month.name} 2026 <span>В среднем за день</span>
+              </div>
+              <div className="ledger-number">
+                <strong data-testid="warm-kpi">{month.warm}</strong>
+                <span>
+                  тёплых
+                  <br />
+                  контактов
+                </span>
+              </div>
+              <div className="ledger-number hot-number">
+                <strong data-testid="hot-kpi">{month.hot}</strong>
+                <span>
+                  горячих
+                  <br />
+                  заявок
+                </span>
+              </div>
+              <p className="growth-note">
+                {period === 0
+                  ? 'Июнь – точка отсчёта.'
+                  : `+${format((month.warm / 92 - 1) * 100)}% тёплых контактов к июню.`}
+              </p>
+            </div>
+            <div className="chart-card">
               <div className="card-heading">
-                <h3>Среднесуточный поток</h3>
+                <h3>Как растёт спрос</h3>
                 <span className="unit-label">Контактов / день</span>
               </div>
               <div className="chart-legend">
@@ -497,41 +479,47 @@ export function Report() {
               </div>
               <DemandChart selected={period} onSelect={setPeriod} />
               <p className="chart-note">
-                Группы не складываем: их пересечение не задано.
+                Нажмите на месяц, чтобы сравнить. Группы не складываем:
+                пересечение не задано.
               </p>
             </div>
-            <aside className="peak-card">
-              <div className="peak-heading">
-                <span className="eyebrow">Во время живого запуска</span>
-                <ArrowUpRight size={22} aria-hidden="true" />
-              </div>
-              <div className="peak-number">
-                420<span>контактов в день в среднем</span>
-              </div>
-              <div className="peak-track" aria-hidden="true">
-                <i />
-              </div>
-              <div className="peak-scale">
-                <span>Средний запуск</span>
-                <b>690 максимум</b>
-              </div>
-              <div className="peak-divider" />
-              <div className="peak-facts">
-                <div>
-                  <strong>2 дня</strong>
-                  <span>обычно длится пик</span>
-                </div>
-                <div>
-                  <strong>86</strong>
-                  <span>горячих заявок в пиковый день</span>
-                </div>
-              </div>
-              <p>
-                Пиковый день требует отдельного плана подхвата. Максимумы не
-                обязательно совпадают по дате.
-              </p>
-            </aside>
           </div>
+          <aside className="launch-strip">
+            <div className="launch-label">
+              <span className="eyebrow">А когда запуск?</span>
+              <p>
+                Поток выходит
+                <br />
+                на другой уровень.
+              </p>
+            </div>
+            <div>
+              <strong>420</strong>
+              <span>
+                контактов / день
+                <br />в среднем
+              </span>
+            </div>
+            <div>
+              <strong>690</strong>
+              <span>
+                максимум
+                <br />
+                за один день
+              </span>
+            </div>
+            <div>
+              <strong>86</strong>
+              <span>
+                горячих заявок
+                <br />в пиковый день
+              </span>
+            </div>
+            <p className="launch-note">
+              Пик обычно длится 2 дня. Максимумы не обязательно совпадают по
+              дате. Для запуска нужен отдельный план подхвата.
+            </p>
+          </aside>
         </section>
         <section
           id="response"
@@ -540,22 +528,39 @@ export function Report() {
         >
           <div className="section-heading">
             <div>
-              <span className="eyebrow">Текущее узкое место</span>
-              <h2 id="response-title">Много действий. Мало быстрых ответов.</h2>
+              <span className="eyebrow">Узкое место – время</span>
+              <h2 id="response-title">
+                Активность есть.
+                <br />
+                Быстрого ответа нет.
+              </h2>
             </div>
-            <span className="context-tag">Аутсорсинговая команда</span>
+            <span className="context-tag">Текущий подрядчик</span>
           </div>
           <div className="response-layout">
+            <div className="waiting-time">
+              <span className="unit-label">Медиана первого касания</span>
+              <div className="waiting-number">
+                8<span>:</span>40
+              </div>
+              <span className="waiting-unit">часов / минут</span>
+              <p>
+                64% обращений приходят с 18:30 до 22:30. Команда нужна там, где
+                клиент готов к разговору.
+              </p>
+            </div>
             <div className="response-main">
               <div className="response-stat">
                 <strong>
                   6<span>%</span>
                 </strong>
                 <div>
-                  <h3>получают ответ за 15 минут</h3>
-                  <p>
-                    За 3 рабочих часа – 34%. Это вложенные группы, не сумма.
-                  </p>
+                  <h3>
+                    получают ответ
+                    <br />
+                    за 15 минут
+                  </h3>
+                  <p>До 3 рабочих часов – 34%.</p>
                 </div>
               </div>
               <div
@@ -567,60 +572,62 @@ export function Report() {
                 <i />
                 <i />
               </div>
+              <p className="response-caption">Вложенные группы, не сумма.</p>
               <div className="automation-note">
-                <MessageCircle aria-hidden="true" />
+                <strong>65%</strong>
                 <p>
-                  <b>65% входящих сообщений</b> сначала встречает только
-                  автоматика. Человек подключается позже или не подключается.
+                  входящих сообщений сначала встречает только автоматика.
+                  Человек подключается позже или не подключается.
                 </p>
               </div>
             </div>
-            <div className="activity card">
-              <div className="activity-team">
-                <Headphones size={22} aria-hidden="true" />
-                <h3>
-                  12 в штате <span>/ 9,2 в смене в среднем</span>
-                </h3>
-              </div>
-              <dl>
-                <div>
-                  <dt>
-                    <Phone size={15} aria-hidden="true" />
-                    Попыток звонка
-                  </dt>
-                  <dd>96</dd>
-                </div>
-                <div>
-                  <dt>
-                    <MessageCircle size={15} aria-hidden="true" />
-                    Сообщений
-                  </dt>
-                  <dd>118</dd>
-                </div>
-                <div>
-                  <dt>
-                    <Clock3 size={15} aria-hidden="true" />
-                    Телефон с гудками
-                  </dt>
-                  <dd>128 мин</dd>
-                </div>
-                <div>
-                  <dt>Зафиксированная активность</dt>
-                  <dd>6,2 ч</dd>
-                </div>
-              </dl>
-              <p>
-                На одного менеджера в день. Активность не равна полезной работе,
-                а действия – уникальным контактам.
-              </p>
+          </div>
+          <div className="activity">
+            <div className="activity-team">
+              <span>За день / на менеджера</span>
+              <span>12 в штате · 9,2 в смене в среднем</span>
             </div>
+            <dl>
+              <div>
+                <dd>96</dd>
+                <dt>попыток звонка</dt>
+              </div>
+              <div>
+                <dd>118</dd>
+                <dt>сообщений</dt>
+              </div>
+              <div>
+                <dd>
+                  128 <small>мин</small>
+                </dd>
+                <dt>телефон с гудками</dt>
+              </div>
+              <div>
+                <dd>
+                  6,2 <small>ч</small>
+                </dd>
+                <dt>зафиксированной активности</dt>
+              </div>
+            </dl>
+            <p>
+              Активность не равна полезной работе. Действия – не уникальные
+              контакты.
+            </p>
           </div>
         </section>
-        <section id="funnel" className="section" aria-labelledby="funnel-title">
+        <section
+          id="funnel"
+          className="section funnel-section"
+          aria-labelledby="funnel-title"
+        >
           <div className="section-heading">
             <div>
               <span className="eyebrow">От интереса до оплаты</span>
-              <h2 id="funnel-title">Горячим заявкам – приоритет.</h2>
+              <h2 id="funnel-title">
+                Готовность разная.
+                <br />
+                <span className="muted-title">Приоритет тоже.</span>
+              </h2>
             </div>
             <SegmentedControl
               label="Тип воронки"
@@ -632,28 +639,32 @@ export function Report() {
               ]}
             />
           </div>
-          <div className="funnel-layout card">
+          <div className={`funnel-layout funnel-${funnel}`}>
             <div
               className="funnel-chart"
               role="group"
               aria-live="polite"
               aria-label={`Воронка: ${currentFunnel.name}`}
             >
-              <span className="unit-label">Из 100 на входе</span>
-              {stages.map((stage, i) => (
-                <div className={`funnel-row funnel-stage-${i}`} key={stage}>
-                  <div className="funnel-row-label">
-                    <span>{stage}</span>
-                    <b>
-                      {currentFunnel.values[i]}
-                      <small>%</small>
-                    </b>
+              <span className="unit-label funnel-unit">Из 100 на входе</span>
+              <div className="funnel-columns">
+                {stages.map((stage, i) => (
+                  <div className={`funnel-column stage-${i}`} key={stage}>
+                    <div className="funnel-column-track">
+                      <div
+                        className="funnel-column-fill"
+                        style={{ height: `${currentFunnel.values[i]}%` }}
+                      >
+                        <b>
+                          {currentFunnel.values[i]}
+                          <small>%</small>
+                        </b>
+                      </div>
+                    </div>
+                    <span className="funnel-column-label">{stage}</span>
                   </div>
-                  <div className="funnel-track">
-                    <i style={{ width: `${currentFunnel.values[i]}%` }} />
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
             <aside className="funnel-insight">
               <span className="eyebrow">Полная оплата за 14 дней</span>
@@ -663,18 +674,9 @@ export function Report() {
               </strong>
               <p>
                 {funnel === 'warm'
-                  ? 'У тёплого контакта впереди длинный путь. Нужны диалог и последовательное сопровождение.'
-                  : 'У горячей заявки выше готовность купить. Выделите для неё быструю очередь с ответственным менеджером.'}
+                  ? 'Тёплым контактам нужен диалог и последовательное сопровождение.'
+                  : 'Горячим заявкам нужна быстрая очередь с ответственным менеджером.'}
               </p>
-              <div className="funnel-comparison">
-                <span>
-                  Тёплые <b>7%</b>
-                </span>
-                <ArrowRight size={17} aria-hidden="true" />
-                <span>
-                  Горячие <b>43%</b>
-                </span>
-              </div>
               <small>
                 Разные сегменты. Разница конверсий не доказывает влияние
                 скорости ответа.
@@ -688,45 +690,53 @@ export function Report() {
           className="section decision-section"
           aria-labelledby="decision-title"
         >
-          <div className="section-heading">
-            <div>
-              <span className="eyebrow">Следующий шаг</span>
-              <h2 id="decision-title">
-                Перенести контроль внутрь.
-                <br />
-                Риск – оставить под контролем.
-              </h2>
-            </div>
+          <div className="decision-lead">
+            <span className="eyebrow">Наше решение</span>
+            <h2 id="decision-title">
+              Свою команду –<br />
+              <span>сначала в пилот.</span>
+            </h2>
+            <p>
+              Забрать контроль над скоростью ответа.
+              <br />
+              Масштабировать после проверки.
+            </p>
             <Recommendation compact />
           </div>
           <div className="steps">
             <article>
               <span className="step-number">01</span>
-              <h3>Настроить вечернее покрытие</h3>
-              <p>
-                Смены с перекрытием 18:30–22:30, ответственный за горячие заявки
-                и измеримый SLA первого человеческого ответа.
-              </p>
+              <div>
+                <h3>Закрыть вечер</h3>
+                <p>
+                  Перекрытие 18:30–22:30. Ответственный за горячие заявки и
+                  измеримый SLA человеческого ответа.
+                </p>
+              </div>
             </article>
             <article>
               <span className="step-number">02</span>
-              <h3>Запустить свою команду</h3>
-              <p>
-                Ориентир – 10 человек при 5/2, до 12 с резервом 20%. Передавать
-                поток постепенно, сохранив подхват подрядчика.
-              </p>
+              <div>
+                <h3>Передавать поток постепенно</h3>
+                <p>
+                  10 человек при 5/2, до 12 с резервом 20%. Подрядчика сохранить
+                  для подхвата.
+                </p>
+              </div>
             </article>
             <article>
               <span className="step-number">03</span>
-              <h3>Проверить и масштабировать</h3>
-              <p>
-                Сравнить SLA, полные оплаты за 14 дней и стоимость продажи.
-                Решение о полном переходе принять по результатам пилота.
-              </p>
+              <div>
+                <h3>Сравнить результат</h3>
+                <p>
+                  SLA, полные оплаты за 14 дней на сопоставимых когортах и
+                  стоимость продажи. Затем решать о полном переходе.
+                </p>
+              </div>
             </article>
           </div>
           <div className="decision-footnote">
-            <Info size={17} aria-hidden="true" />
+            <Info size={18} aria-hidden="true" />
             <p>
               Данных о зарплатах, комиссии подрядчика и марже нет. Экономическое
               преимущество собственного отдела пока не доказано.
@@ -744,10 +754,10 @@ export function Report() {
         <div className="footer-source">
           <span>Июнь – август 2026</span>
           <span>Условные CRM, телефония и платформа курса</span>
-          <span>Время окон обработки указано по условиям задания</span>
+          <span>Время окон обработки – по условиям задания</span>
         </div>
         <a href="#top" className="back-top">
-          К началу <ArrowDown size={16} aria-hidden="true" />
+          К началу <ArrowUpRight size={18} aria-hidden="true" />
         </a>
       </footer>
     </>
