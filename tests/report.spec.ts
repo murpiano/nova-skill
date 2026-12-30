@@ -10,7 +10,7 @@ test('keeps the recommendation visible and reveals supporting evidence', async (
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    /Свой отдел продаж.\s*Начать с пилота./,
+    /Свой отдел.\s*Начать с вечера./,
   )
   await expect(
     page.getByRole('button', { name: 'Показать рекомендацию' }),
@@ -165,7 +165,7 @@ test('serves the decision and baseline figures before JavaScript runs', async ({
   const page = await context.newPage()
   await page.goto(baseURL!)
   await expect(page.getByRole('heading', { level: 1 })).toContainText(
-    /Свой отдел продаж/,
+    /Свой отдел/,
   )
   await expect(page.getByTestId('warm-kpi')).toHaveText('176')
   await expect(page.getByTestId('base-staff')).toHaveText('10')
