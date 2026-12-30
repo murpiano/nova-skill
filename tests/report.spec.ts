@@ -1,9 +1,30 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
+
+async function waitForIntroReveal(page: Page) {
+  await expect
+    .poll(() =>
+      page
+        .locator('.intro-percent, .intro-navigation, .intro-reveal')
+        .evaluateAll((elements) =>
+          elements.every((element) => {
+            const style = getComputedStyle(element)
+            return (
+              style.opacity === '1' &&
+              ['none', 'blur(0px)'].includes(style.filter) &&
+              (!element.classList.contains('intro-reveal') ||
+                Number.parseFloat(style.getPropertyValue('--fog-radius')) ===
+                  1600)
+            )
+          }),
+        ),
+    )
+    .toBe(true)
+}
 
 test('reveals the recommendation and its supporting evidence', async ({
   page,
@@ -102,6 +123,7 @@ test('opens recommendation, traps focus and restores it on Escape', async ({
   page,
 }) => {
   await page.getByRole('button', { name: 'Раскрыть первый экран' }).click()
+  await waitForIntroReveal(page)
   const trigger = page
     .getByRole('button', { name: 'Показать рекомендацию' })
     .first()
@@ -119,6 +141,18 @@ test('opens recommendation, traps focus and restores it on Escape', async ({
       await dialog.evaluate((el) => el.contains(document.activeElement)),
     ).toBe(true)
   }
+  await page
+    .locator('[data-slot="dialog-content"], [data-slot="dialog-overlay"]')
+    .evaluateAll(async (elements) => {
+      await Promise.all(
+        elements.flatMap((element) =>
+          element
+            .getAnimations({ subtree: true })
+            .map((animation) => animation.finished),
+        ),
+      )
+    })
+  await expect(dialog).toHaveCSS('opacity', '1')
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze()
@@ -150,6 +184,7 @@ test('has no accessibility violations, overflow or runtime errors', async ({
         .click()
       await page.getByRole('button', { name: 'Раскрыть первый экран' }).click()
       await expect(page.getByTestId('hero-percent')).toBeVisible()
+      await waitForIntroReveal(page)
       await expect
         .poll(() =>
           page.locator('.fog-body').evaluateAll((elements) =>
