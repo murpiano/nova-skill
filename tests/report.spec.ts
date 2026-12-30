@@ -146,6 +146,25 @@ test('has no accessibility violations, overflow or runtime errors', async ({
       await page
         .getByRole('button', { name: 'Раскрыть всё', exact: true })
         .click()
+      await expect
+        .poll(() =>
+          page.locator('.fog-body').evaluateAll((elements) =>
+            elements.every((element) => {
+              const style = getComputedStyle(element)
+              const radius = Number.parseFloat(
+                style.getPropertyValue('--fog-radius'),
+              )
+              const reach =
+                Number.parseFloat(style.getPropertyValue('--fog-reach')) || 1600
+              return (
+                style.opacity === '1' &&
+                ['none', 'blur(0px)'].includes(style.filter) &&
+                Math.abs(radius - reach) < 0.1
+              )
+            }),
+          ),
+        )
+        .toBe(true)
     }
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
@@ -184,156 +203,184 @@ test('serves the decision and baseline figures before JavaScript runs', async ({
   await context.close()
 })
 
-test('keeps summaries visible and detailed controls out of the compact report', async ({
+test('keeps summaries visible and closed details out of keyboard and accessibility navigation', async ({
   page,
 }) => {
   await expect(page.getByTestId('summary-warm')).toHaveText('176')
   await expect(page.getByTestId('summary-hot')).toHaveText('18')
-  await expect(
-    page.getByRole('button', { name: 'Спрос растёт.', exact: true }),
-  ).toBeVisible()
-  await expect(
-    page.getByRole('button', { name: 'Посчитаем людей.', exact: true }),
-  ).toBeVisible()
+  const demand = page.locator('section#demand')
+  const trigger = demand.getByRole('button', { name: 'Спрос', exact: true })
+  await expect(trigger).toBeVisible()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  for (const id of ['demand', 'response', 'funnel', 'team', 'decision']) {
+    const details = page.locator(`section#${id} #${id}-details`)
+    await expect(details).toHaveAttribute('aria-hidden', 'true')
+    await expect(details).toHaveAttribute('inert', '')
+  }
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('radio')).toHaveCount(0)
   await expect(page.getByRole('slider')).toHaveCount(0)
   await expect(
     page.getByRole('button', { name: 'Уменьшить число менеджеров' }),
   ).toHaveCount(0)
+  await trigger.focus()
+  await trigger.press('Tab')
+  await expect(
+    page.getByRole('button', { name: 'Ответ', exact: true }),
+  ).toBeFocused()
 })
 
-test('reveals details on hover without shifting the report and keeps the panel reachable', async ({
+test('reveals details inside the section on hover without shifting the report', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === 'mobile', 'Touch uses explicit opening')
   await page.evaluate(() => document.fonts.ready)
-  const trigger = page.getByRole('button', {
-    name: 'Спрос растёт.',
-    exact: true,
-  })
+  const section = page.locator('section#demand')
+  const trigger = section.getByRole('button', { name: 'Спрос', exact: true })
+  const details = section.locator('#demand-details')
   await trigger.scrollIntoViewIfNeeded()
-  const height = await page.evaluate(
-    () => document.documentElement.scrollHeight,
-  )
+  const measureLayout = () =>
+    page.evaluate(() => ({
+      height: document.documentElement.scrollHeight,
+      followingSections: ['response', 'funnel', 'team', 'decision'].map(
+        (id) => ({
+          id,
+          top:
+            document.getElementById(id)!.getBoundingClientRect().top + scrollY,
+        }),
+      ),
+    }))
+  const layout = await measureLayout()
+  const expectStableLayout = async () => {
+    const current = await measureLayout()
+    expect(current.height).toBe(layout.height)
+    current.followingSections.forEach((section, index) => {
+      expect(section.top).toBeCloseTo(layout.followingSections[index].top, 2)
+    })
+  }
   await trigger.hover()
-  const panel = page.getByRole('dialog', { name: 'Спрос растёт.', exact: true })
-  await expect(panel).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(
-    height,
-  )
-  const bounds = await panel.boundingBox()
-  expect(bounds).not.toBeNull()
-  await page.mouse.move(bounds!.x + bounds!.width / 2, bounds!.y + 60)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  await expect(details).toHaveAttribute('aria-hidden', 'false')
+  await expect(
+    section.getByRole('region', { name: 'Спрос', exact: true }),
+  ).toHaveCount(1)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await details.hover({ position: { x: 40, y: 40 } })
   await page.waitForTimeout(300)
-  await expect(panel).toBeVisible()
-  await page.mouse.move(0, 0)
-  await expect(panel).not.toBeVisible()
-  await expect(page.getByRole('radio')).toHaveCount(0)
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(
-    height,
+  await expect(details).toHaveAttribute('aria-hidden', 'false')
+  await expectStableLayout()
+  await expect(
+    details.getByRole('radiogroup', { name: 'Период наблюдения' }),
+  ).toBeVisible()
+  await details.getByRole('radio', { name: 'Июнь', exact: true }).click()
+  await expect(section.getByTestId('warm-kpi')).toHaveText('92')
+  const response = page.locator('section#response')
+  await response.getByRole('button', { name: 'Ответ', exact: true }).hover()
+  await expect(details).toHaveAttribute('aria-hidden', 'true')
+  await expect(response.locator('#response-details')).toHaveAttribute(
+    'aria-hidden',
+    'false',
   )
+  await page.mouse.move(0, 0)
+  await expect(response.locator('#response-details')).toHaveAttribute(
+    'aria-hidden',
+    'true',
+  )
+  await expect(details).toHaveAttribute('aria-hidden', 'true')
+  await expect(page.getByRole('radio')).toHaveCount(0)
+  await expectStableLayout()
 })
 
-test('pins a section on click or Enter and restores focus on Escape', async ({
+test('opens inline details by click, Enter or Space and restores focus on Escape', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === 'mobile', 'Keyboard and pointer flow')
-  const trigger = page.getByRole('button', {
-    name: 'Посчитаем людей.',
-    exact: true,
-  })
-  const panel = page.getByRole('dialog', {
-    name: 'Посчитаем людей.',
-    exact: true,
-  })
-  for (const activation of ['click', 'keyboard', 'hover-click']) {
+  const section = page.locator('section#team')
+  const trigger = section.getByRole('button', { name: 'Команда', exact: true })
+  const details = section.locator('#team-details')
+  for (const activation of ['click', 'Enter', 'Space']) {
     await page.mouse.move(0, 0)
-    if (activation === 'keyboard') {
-      await trigger.focus()
-      await trigger.press('Enter')
-    } else {
-      if (activation === 'hover-click') {
-        await trigger.hover()
-        await expect(panel).toBeVisible()
-      }
+    if (activation === 'click') {
       await trigger.click()
+    } else {
+      await trigger.focus()
+      await trigger.press(activation)
     }
-    await expect(panel).toBeVisible()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    await expect(details).toHaveAttribute('aria-hidden', 'false')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     await page.keyboard.press('Tab')
     expect(
-      await panel.evaluate((element) =>
+      await details.evaluate((element) =>
         element.contains(document.activeElement),
       ),
-      `${activation}: Tab keeps focus inside the pinned section`,
+      `${activation}: Tab reaches controls inside the expanded section`,
     ).toBe(true)
-    await expect(panel).toBeVisible()
     await page.mouse.move(0, 0)
     await page.waitForTimeout(300)
-    await expect(panel).toBeVisible()
+    await expect(details).toHaveAttribute('aria-hidden', 'false')
     await expect(
-      panel.getByRole('slider', { name: 'Менеджеров в смене' }),
+      details.getByRole('slider', { name: 'Менеджеров в смене' }),
     ).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(panel).not.toBeVisible()
+    await expect(details).toHaveAttribute('aria-hidden', 'true')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
     await expect(trigger).toBeFocused()
+    await expect(page.getByRole('slider')).toHaveCount(0)
   }
 })
 
-test('opens and closes section details by touch while keeping the calculator usable', async ({
+test('opens and closes inline details by touch while keeping the calculator usable', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'Touch flow')
-  await page
-    .getByRole('button', { name: 'Посчитаем людей.', exact: true })
+  const section = page.locator('section#team')
+  const trigger = section.getByRole('button', { name: 'Команда', exact: true })
+  const details = section.locator('#team-details')
+  await trigger.tap()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  await expect(details).toHaveAttribute('aria-hidden', 'false')
+  await expect(
+    section.getByRole('region', { name: 'Команда', exact: true }),
+  ).toHaveCount(1)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const triggerBounds = await trigger.boundingBox()
+  const detailsBounds = await details.boundingBox()
+  expect(detailsBounds!.y).toBeGreaterThanOrEqual(
+    triggerBounds!.y + triggerBounds!.height,
+  )
+  await details
+    .getByRole('button', { name: 'Уменьшить число менеджеров' })
     .tap()
-  const panel = page.getByRole('dialog', {
-    name: 'Посчитаем людей.',
-    exact: true,
-  })
-  await expect(panel).toBeVisible()
-  await expect(async () => {
-    const bounds = await panel.boundingBox()
-    const viewport = page.viewportSize()!
-    expect(bounds).not.toBeNull()
-    expect(bounds!.height).toBeGreaterThanOrEqual(600)
-    expect(bounds!.x).toBeGreaterThanOrEqual(0)
-    expect(bounds!.y).toBeGreaterThanOrEqual(0)
-    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width)
-    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport.height)
-  }).toPass()
-  await panel.getByRole('button', { name: 'Уменьшить число менеджеров' }).tap()
-  await expect(panel.getByTestId('status')).toHaveText('Дефицит')
-  await expect(panel.getByTestId('hours')).toContainText('8')
-  await panel.getByRole('button', { name: 'Закрыть раздел', exact: true }).tap()
-  await expect(panel).not.toBeVisible()
+  await expect(details.getByTestId('status')).toHaveText('Дефицит')
+  await expect(details.getByTestId('hours')).toContainText('8')
+  await trigger.tap()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  await expect(details).toHaveAttribute('aria-hidden', 'true')
   await expect(page.getByRole('radio')).toHaveCount(0)
   await expect(page.getByRole('slider')).toHaveCount(0)
 })
 
-test('preserves the selected month when section details are reopened', async ({
+test('preserves the selected month when inline details are reopened', async ({
   page,
 }) => {
-  const trigger = page.getByRole('button', {
-    name: 'Спрос растёт.',
-    exact: true,
-  })
+  const section = page.locator('section#demand')
+  const trigger = section.getByRole('button', { name: 'Спрос', exact: true })
+  const details = section.locator('#demand-details')
   await trigger.click()
-  const panel = page.getByRole('dialog', { name: 'Спрос растёт.', exact: true })
-  await panel
+  await details
     .getByRole('radiogroup', { name: 'Период наблюдения' })
     .getByRole('radio', { name: 'Июнь', exact: true })
     .click()
-  await expect(panel.getByTestId('warm-kpi')).toHaveText('92')
-  await panel
-    .getByRole('button', { name: 'Закрыть раздел', exact: true })
-    .click()
-  await expect(panel).not.toBeVisible()
+  await expect(section.getByTestId('warm-kpi')).toHaveText('92')
+  await trigger.click()
+  await expect(details).toHaveAttribute('aria-hidden', 'true')
   await expect(page.getByRole('radio')).toHaveCount(0)
   await trigger.click()
-  await expect(panel.getByTestId('warm-kpi')).toHaveText('92')
-  await expect(panel.getByTestId('hot-kpi')).toHaveText('9')
+  await expect(details).toHaveAttribute('aria-hidden', 'false')
+  await expect(section.getByTestId('warm-kpi')).toHaveText('92')
+  await expect(details.getByTestId('hot-kpi')).toHaveText('9')
   await expect(
-    panel.getByRole('radio', { name: 'Июнь', exact: true }),
+    details.getByRole('radio', { name: 'Июнь', exact: true }),
   ).toBeChecked()
 })

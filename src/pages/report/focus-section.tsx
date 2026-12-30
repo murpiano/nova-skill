@@ -6,9 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { ArrowUpRight, X } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
 
 type ActiveSection = { id: string; pinned: boolean } | null
 
@@ -16,22 +14,21 @@ type FocusState = {
   active: ActiveSection
   expanded: boolean
   preview: (id: string) => void
-  leave: (id: string) => void
-  keep: () => void
+  leave: (id: string, preserveKeyboardFocus: boolean) => void
   pin: (id: string) => void
   close: (id: string) => void
 }
 
 const FocusContext = createContext<FocusState | null>(null)
-const HOVER_INTENT_MS = 150
-const LEAVE_GRACE_MS = 220
+const HOVER_INTENT_MS = 140
+const LEAVE_GRACE_MS = 180
 
 export function FocusReport({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<ActiveSection>(null)
   const [expanded, setExpanded] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  function keep() {
+  function clearTimer() {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
   }
@@ -46,9 +43,8 @@ export function FocusReport({ children }: { children: ReactNode }) {
   const value: FocusState = {
     active,
     expanded,
-    keep,
     preview(id) {
-      keep()
+      clearTimer()
       if (expanded) return
       timer.current = setTimeout(() => {
         setActive((current) =>
@@ -56,8 +52,12 @@ export function FocusReport({ children }: { children: ReactNode }) {
         )
       }, HOVER_INTENT_MS)
     },
-    leave(id) {
-      keep()
+    leave(id, preserveKeyboardFocus) {
+      clearTimer()
+      if (preserveKeyboardFocus) return
+      setActive((current) =>
+        current?.id === id ? { ...current, pinned: false } : current,
+      )
       timer.current = setTimeout(() => {
         setActive((current) =>
           current?.id === id && !current.pinned ? null : current,
@@ -65,11 +65,11 @@ export function FocusReport({ children }: { children: ReactNode }) {
       }, LEAVE_GRACE_MS)
     },
     pin(id) {
-      keep()
+      clearTimer()
       setActive({ id, pinned: true })
     },
     close(id) {
-      keep()
+      clearTimer()
       setActive((current) => (current?.id === id ? null : current))
     },
   }
@@ -77,28 +77,20 @@ export function FocusReport({ children }: { children: ReactNode }) {
   return (
     <FocusContext.Provider value={value}>
       <div className="focus-report" data-expanded={expanded}>
+        <div className="fog-canvas">{children}</div>
         <div className="focus-toolbar">
-          <p>
-            <span className="hover-instruction">
-              Наведите на раздел, чтобы увидеть детали.
-            </span>
-            <span className="touch-instruction">
-              Нажмите на раздел, чтобы увидеть детали.
-            </span>
-          </p>
           <Button
             variant="ghost"
+            aria-pressed={expanded}
             onClick={() => {
-              keep()
+              clearTimer()
               setActive(null)
               setExpanded(!expanded)
             }}
-            aria-pressed={expanded}
           >
             {expanded ? 'Свернуть детали' : 'Раскрыть всё'}
           </Button>
         </div>
-        {children}
       </div>
     </FocusContext.Provider>
   )
@@ -109,130 +101,143 @@ export function FocusSection({
   title,
   label,
   summary,
-  className = '',
   children,
 }: {
   id: string
   title: string
   label: string
   summary: ReactNode
-  className?: string
   children: ReactNode
 }) {
   const focus = useContext(FocusContext)
-  const returnFocus = useRef(false)
-  const closeButton = useRef<HTMLButtonElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const detail = useRef<HTMLDivElement>(null)
+  const pointerInside = useRef(false)
   if (!focus) throw new Error('FocusSection requires FocusReport')
-  const open = focus.active?.id === id
-  const isNight = className.includes('funnel-section')
+  const open = focus.expanded || focus.active?.id === id
 
-  const heading = (
+  function setOrigin(clientX?: number, clientY?: number) {
+    const node = detail.current
+    if (!node) return
+    const bounds = node.getBoundingClientRect()
+    const x = clientX === undefined ? bounds.width / 2 : clientX - bounds.left
+    const y = clientY === undefined ? bounds.height / 2 : clientY - bounds.top
+    const radius =
+      Math.hypot(
+        Math.max(Math.abs(x), Math.abs(bounds.width - x)),
+        Math.max(Math.abs(y), Math.abs(bounds.height - y)),
+      ) + 180
+    node.style.setProperty('--fog-x', `${x}px`)
+    node.style.setProperty('--fog-y', `${y}px`)
+    node.style.setProperty('--fog-reach', `${radius}px`)
+  }
+
+  const cover = (
     <>
-      <span className="focus-heading-copy">
-        <span className="eyebrow">{label}</span>
-        <span className="focus-title">{title}</span>
+      <span className="fog-number" id={`${id}-summary`}>
+        {summary}
       </span>
-      {!focus.expanded && (
-        <span className="focus-summary" id={`${id}-summary`}>
-          {summary}
-        </span>
-      )}
-      {!focus.expanded && (
-        <ArrowUpRight className="focus-open-icon" aria-hidden="true" />
-      )}
+      <span className="fog-title">{title}</span>
     </>
   )
 
   return (
-    <Popover
-      open={open && !focus.expanded}
-      onOpenChange={(next) => {
-        if (!next) focus.close(id)
+    <section
+      id={id}
+      className={`fog-section fog-${id}`}
+      data-open={open}
+      aria-labelledby={`${id}-title`}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'mouse') return
+        pointerInside.current = true
+        if (!open) setOrigin(event.clientX, event.clientY)
+        focus.preview(id)
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType !== 'mouse') return
+        pointerInside.current = false
+        const focused = document.activeElement
+        focus.leave(
+          id,
+          Boolean(
+            focused &&
+            event.currentTarget.contains(focused) &&
+            focused.matches(':focus-visible'),
+          ),
+        )
+      }}
+      onFocusCapture={(event) => {
+        if (event.target !== trigger.current) focus.pin(id)
+      }}
+      onBlurCapture={(event) => {
+        if (
+          !event.currentTarget.contains(event.relatedTarget) &&
+          !pointerInside.current
+        ) {
+          focus.close(id)
+        }
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && open && !focus.expanded) {
+          event.preventDefault()
+          focus.close(id)
+          trigger.current?.focus({ preventScroll: true })
+        }
       }}
     >
-      <section
-        id={id}
-        className={`${className} focus-section`}
-        data-active={open}
+      <h2 id={`${id}-title`} aria-label={title} className="fog-heading">
+        {focus.expanded ? (
+          <span className="fog-cover">{cover}</span>
+        ) : (
+          <Button
+            ref={trigger}
+            variant="ghost"
+            className="fog-cover"
+            aria-label={title}
+            aria-describedby={`${id}-summary`}
+            aria-expanded={open}
+            aria-controls={`${id}-details`}
+            onClick={() => {
+              if (focus.active?.id === id && focus.active.pinned) {
+                focus.close(id)
+              } else {
+                if (!open) setOrigin()
+                focus.pin(id)
+              }
+            }}
+          >
+            {cover}
+          </Button>
+        )}
+      </h2>
+      <div
+        id={`${id}-details`}
+        className="fog-details"
+        role="region"
         aria-labelledby={`${id}-title`}
-        onPointerEnter={(event) => {
-          if (event.pointerType === 'mouse') {
-            if (!focus.active?.pinned) returnFocus.current = false
-            focus.preview(id)
-          }
-        }}
-        onPointerLeave={(event) => {
-          if (event.pointerType === 'mouse') focus.leave(id)
-        }}
+        aria-hidden={!open}
+        inert={!open}
       >
-        <h2 id={`${id}-title`} aria-label={title} className="focus-heading">
-          {focus.expanded ? (
-            <span className="focus-cover">{heading}</span>
-          ) : (
-            <PopoverTrigger asChild>
+        <div className="fog-reveal">
+          <div className="fog-body" ref={detail}>
+            <p className="eyebrow fog-context">{label}</p>
+            {children}
+            {!focus.expanded && (
               <Button
                 variant="ghost"
-                className="focus-cover"
-                aria-label={title}
-                aria-describedby={`${id}-summary`}
-                onClick={(event) => {
-                  event.preventDefault()
-                  returnFocus.current = true
-                  focus.pin(id)
-                  if (open) closeButton.current?.focus()
+                className="fog-dismiss"
+                aria-label="Свернуть раздел"
+                onClick={() => {
+                  focus.close(id)
+                  trigger.current?.focus({ preventScroll: true })
                 }}
               >
-                {heading}
+                Свернуть
               </Button>
-            </PopoverTrigger>
-          )}
-        </h2>
-        {focus.expanded && <div className="focus-inline">{children}</div>}
-      </section>
-      <PopoverContent
-        className={`focus-panel ${isNight ? 'funnel-section focus-panel-night' : ''} focus-panel-${id}`}
-        align="start"
-        side="bottom"
-        sideOffset={10}
-        collisionPadding={16}
-        aria-labelledby={`${id}-panel-title`}
-        onPointerEnter={focus.keep}
-        onPointerLeave={(event) => {
-          if (event.pointerType === 'mouse') focus.leave(id)
-        }}
-        onPointerDownCapture={() => {
-          returnFocus.current = true
-          focus.pin(id)
-        }}
-        onFocusCapture={() => {
-          returnFocus.current = true
-          focus.pin(id)
-        }}
-        onOpenAutoFocus={(event) => {
-          if (!focus.active?.pinned) event.preventDefault()
-        }}
-        onCloseAutoFocus={(event) => {
-          if (!returnFocus.current || (focus.active && focus.active.id !== id))
-            event.preventDefault()
-        }}
-      >
-        <div className="focus-panel-header">
-          <div>
-            <span className="eyebrow">{label}</span>
-            <h3 id={`${id}-panel-title`}>{title}</h3>
+            )}
           </div>
-          <Button
-            variant="ghost"
-            size="icon-lg"
-            ref={closeButton}
-            aria-label="Закрыть раздел"
-            onClick={() => focus.close(id)}
-          >
-            <X aria-hidden="true" />
-          </Button>
         </div>
-        <div className="focus-panel-body">{children}</div>
-      </PopoverContent>
-    </Popover>
+      </div>
+    </section>
   )
 }

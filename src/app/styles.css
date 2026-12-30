@@ -11,6 +11,8 @@
 :root {
   --motion-fast: 140ms;
   --motion-base: 200ms;
+  --motion-reveal: 850ms;
+  --motion-unfold: 400ms;
   --motion-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
   --background: #f6f5f8;
   --foreground: #242128;
@@ -1655,387 +1657,363 @@ main,
   }
 }
 
-.focus-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 28px 36px 8px;
-  color: var(--muted-foreground);
-  font-size: 12px;
+@property --fog-radius {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
 }
-.focus-toolbar button {
-  font-size: 12px;
-  font-weight: 400;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  flex-shrink: 0;
-  padding-inline: 8px;
+.focus-report {
+  padding: 48px 0 24px;
 }
-.touch-instruction {
-  display: none;
-}
-.focus-report .analysis-grid {
-  padding-block: 24px;
-  gap: 48px;
-}
-.focus-report[data-expanded='false'] .focus-section {
-  padding-block: 28px;
-}
-.focus-report[data-expanded='false'] .staffing-section {
-  border-bottom: 1px solid var(--border);
-}
-.focus-report[data-expanded='false'] .decision-section {
-  border-top: 0;
-}
-.focus-report[data-expanded='false'] .response-section {
-  padding-left: 44px;
-}
-.focus-heading {
-  margin: 0;
-}
-.focus-cover {
+.fog-canvas {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 22px;
+  gap: 24px;
+}
+.fog-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: clamp(40px, 7vw, 104px);
   align-items: center;
-  gap: 28px;
-  height: auto;
-  width: 100%;
-  padding: 0;
-  white-space: normal;
-  color: inherit;
-  text-align: left;
-  border-radius: 6px;
-  background: transparent;
-  box-shadow: none;
+  min-height: 400px;
+  padding-block: 24px;
+  scroll-margin-top: 40px;
 }
-.focus-cover:hover {
-  background: transparent;
+.fog-heading {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+  min-width: 0;
+  align-self: start;
+  padding-top: 0;
 }
-.focus-cover .eyebrow {
-  font-weight: 400;
-  margin-bottom: 12px;
-  line-height: 1.5;
+.fog-details {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
 }
-.focus-heading-copy {
-  display: block;
+.fog-section:nth-child(even) .fog-heading {
+  grid-column: 2;
 }
-.focus-title {
-  display: block;
-  font-size: 28px;
-  line-height: 1.2;
-  letter-spacing: -0.8px;
+.fog-section:nth-child(even) .fog-details {
+  grid-column: 1;
 }
-.focus-summary {
+.fog-cover,
+.fog-cover:hover,
+.fog-cover:active {
   display: flex;
   flex-direction: column;
-  min-width: 190px;
-  gap: 5px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 18px;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  color: var(--foreground);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  white-space: normal;
+  transition: color var(--motion-base) ease;
 }
-.focus-summary > span {
-  font-size: 34px;
-  line-height: 1.2;
-  font-weight: 400;
-  letter-spacing: -1.3px;
+.fog-cover:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 16px;
+  border-radius: 4px;
+}
+.fog-number {
+  display: block;
+  font-family: var(--font-body);
+  font-size: clamp(140px, 16vw, 208px);
+  font-weight: 500;
+  line-height: 0.9;
+  letter-spacing: -0.085em;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.focus-summary small {
-  color: var(--muted-foreground);
-  font-size: 11px;
+.fog-number > small {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.fog-response .fog-number,
+.fog-team .fog-number {
+  font-size: clamp(112px, 12.5vw, 164px);
+}
+.fog-unit {
+  display: inline-block;
+  margin-inline: 0.06em 0.12em;
+  font-size: 0.38em;
+  letter-spacing: -0.03em;
+}
+.fog-title {
+  font-size: clamp(30px, 3.4vw, 44px);
   font-weight: 400;
-  line-height: 1.5;
-  letter-spacing: 0;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
 }
-.focus-cover .focus-open-icon {
-  width: 21px;
-  height: 21px;
-  color: var(--muted-foreground);
-  stroke-width: 1.3;
-  transition: transform var(--motion-fast) var(--motion-standard);
-}
-.focus-cover:hover .focus-open-icon,
-.focus-section[data-active='true'] .focus-open-icon {
-  transform: translate(2px, -2px);
+.fog-section[data-open='true'] .fog-cover {
   color: var(--primary);
 }
-.analysis-grid .focus-cover {
-  grid-template-columns: minmax(0, 1fr) 22px;
-  gap: 20px;
+.fog-body {
+  --fog-radius: 0px;
+  opacity: 0;
+  visibility: hidden;
+  filter: blur(6px);
+  mask-image: radial-gradient(
+    circle at var(--fog-x, 50%) var(--fog-y, 50%),
+    #000 calc(var(--fog-radius) - 100px),
+    transparent var(--fog-radius)
+  );
+  transition:
+    --fog-radius var(--motion-reveal) cubic-bezier(0.2, 0.65, 0.25, 1),
+    opacity var(--motion-unfold) ease,
+    filter var(--motion-reveal) ease,
+    visibility 0s var(--motion-reveal);
 }
-.analysis-grid .focus-summary {
-  grid-column: 1;
-  grid-row: 2;
+.fog-section[data-open='true'] .fog-body {
+  --fog-radius: var(--fog-reach, 1600px);
+  opacity: 1;
+  visibility: visible;
+  filter: blur(0);
+  transition-delay: 0s;
 }
-.analysis-grid .focus-open-icon {
-  grid-column: 2;
-  grid-row: 1 / 3;
+.fog-context {
+  margin-bottom: 24px;
+  color: var(--primary);
 }
-.funnel-section .focus-cover:hover .focus-open-icon,
-.funnel-section[data-active='true'] .focus-open-icon {
-  color: var(--hero-surface);
-}
-.focus-inline {
-  margin-top: 28px;
-}
-.focus-report[data-expanded='true'] .focus-cover {
-  display: block;
-  cursor: default;
-}
-.focus-report[data-expanded='true'] .focus-title {
-  font-size: 34px;
-}
-.focus-section.decision-section > .focus-inline {
-  display: block;
-}
-.focus-inline > div > p {
+.fog-dismiss {
+  min-height: 44px;
+  padding: 0;
+  margin-top: 16px;
   color: var(--muted-foreground);
+  font-size: 12px;
+}
+.fog-dismiss:hover {
+  color: var(--primary);
+  background: transparent;
+}
+.focus-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 24px;
+}
+.focus-toolbar button {
+  color: var(--muted-foreground);
+  font-size: 12px;
 }
 .demand-controls {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
 }
-.demand-controls .segment {
-  order: -1;
-}
-.focus-panel {
-  z-index: 45;
-  width: min(900px, calc(100vw - 32px));
-  max-height: min(82dvh, var(--radix-popover-content-available-height));
-  overflow: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--card);
-  color: var(--foreground);
-  box-shadow:
-    0 16px 70px #30243e26,
-    0 2px 8px #30243e0d;
-  transform-origin: var(--radix-popover-content-transform-origin);
-  animation: focus-reveal var(--motion-base) var(--motion-standard);
-}
-.focus-panel-demand,
-.focus-panel-response {
-  width: min(550px, calc(100vw - 32px));
-}
-.focus-panel-night {
-  background: var(--night);
-  color: white;
-  --muted-foreground: var(--night-muted);
-  --border: var(--night-line);
-}
-.focus-panel-header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+.fog-body .section-heading {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-start;
+  flex-direction: column;
   gap: 20px;
-  padding: 22px 26px;
-  background: inherit;
-  border-bottom: 1px solid var(--border);
+  margin-bottom: 24px;
 }
-.focus-panel-header h3 {
-  font-size: 26px;
-  letter-spacing: -0.8px;
-  line-height: 1.2;
+.fog-body .section-heading p {
+  margin: 0;
 }
-.focus-panel-header .eyebrow {
-  font-size: 10px;
-  margin-bottom: 7px;
+.fog-body .response-lead {
+  margin: 0 0 24px;
 }
-.focus-panel-header > button {
-  border-radius: 50%;
-  width: 36px;
-  height: 36px;
+.fog-body .response-lead > strong {
+  font-size: 36px;
+  letter-spacing: -1.5px;
 }
-.focus-panel-body {
-  padding: 24px 26px;
+.fog-body .funnel-layout {
+  display: block;
+  padding: 0;
 }
-.focus-panel-body > .section-heading p {
+.fog-body .funnel-track {
+  background: var(--secondary);
+}
+.fog-body .funnel-track i {
+  background: var(--chart-soft);
+}
+.fog-body .payment-row .funnel-track i {
+  background: var(--primary);
+}
+.fog-body .payment-row {
+  color: var(--primary);
+}
+.fog-body .funnel-result {
+  display: block;
+  margin-top: 28px;
+  padding: 0;
+  border: 0;
+}
+.fog-body .funnel-result > strong {
+  font-size: 40px;
+  color: var(--primary);
+  letter-spacing: -2px;
+}
+.fog-body .funnel-result > span {
+  margin: 0;
+}
+.fog-body .funnel-result > p {
+  grid-column: 1 / -1;
   margin-top: 0;
-}
-.focus-panel-body > .response-lead {
-  margin-top: 0;
-}
-.focus-panel-body > .chart-caption:last-child {
-  padding-top: 17px;
-  border-top: 1px solid var(--border);
-}
-.focus-panel-body > div > p {
   color: var(--muted-foreground);
 }
-.focus-panel .decision-steps {
+.fog-body .staffing-layout {
+  display: block;
+}
+.fog-body .calculator {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+}
+.fog-body .manager-control {
+  margin: 18px 0 12px;
+}
+.fog-body .workload {
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.fog-body .staff-plan {
+  padding: 28px 0 0;
+}
+.fog-body .plan-caption {
+  margin-bottom: 16px;
+}
+.fog-body .headcount {
+  gap: 28px;
+  margin-top: 18px;
+}
+.fog-body .headcount strong {
+  font-size: 40px;
+  letter-spacing: -2px;
+}
+.fog-body .decision-steps {
+  grid-template-columns: 1fr;
+  gap: 24px;
   margin-top: 28px;
 }
-.focus-panel .staff-plan {
-  padding-left: 0;
+.fog-body .decision-steps li {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 16px;
+  padding: 0;
+  border: 0;
 }
-.focus-panel-night .focus-panel-header > button:hover {
-  background: var(--night-line);
-  color: white;
+.fog-body .decision-steps li > span {
+  padding-top: 3px;
 }
-@keyframes focus-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.fog-body .decision-steps h3 {
+  margin-top: 0;
 }
-@media (max-width: 850px) {
-  .focus-toolbar {
-    padding-inline: 8px;
+.fog-body .decision-steps p {
+  margin-top: 6px;
+}
+.fog-body .decision-note {
+  margin-top: 24px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+@media (max-width: 900px) and (min-width: 701px) {
+  .fog-section {
+    column-gap: 32px;
   }
-  .focus-report .analysis-grid {
-    gap: 28px;
+  .fog-number {
+    font-size: 140px;
   }
-  .focus-report[data-expanded='false'] .response-section {
-    padding-left: 28px;
+  .fog-response .fog-number,
+  .fog-team .fog-number {
+    font-size: 108px;
   }
-  .focus-title {
-    font-size: 25px;
-  }
-  .focus-summary {
-    min-width: 150px;
-  }
-  .focus-summary > span {
-    font-size: 30px;
-  }
-  .focus-cover {
+  .fog-body .demand-kpis {
     gap: 20px;
   }
-  .focus-panel-body > .section-heading {
-    flex-direction: column;
+  .fog-body .demand-kpis > div + div {
+    padding-left: 20px;
   }
-}
-@media (max-width: 600px) {
-  .focus-toolbar {
-    padding: 20px 8px 0;
-    align-items: start;
-    gap: 12px;
-    font-size: 11px;
-  }
-  /* Small screens use the viewport, not the space beside the trigger. */
-  [data-radix-popper-content-wrapper]:has(> .focus-panel) {
-    inset: 16px auto auto 16px !important;
-    transform: none !important;
-    width: calc(100vw - 32px);
-    min-width: 0 !important;
-  }
-  .focus-panel {
-    width: 100%;
-    max-height: calc(100dvh - 32px);
-  }
-  .focus-toolbar p {
-    max-width: 180px;
-  }
-  .focus-toolbar button {
-    font-size: 11px;
-    padding: 0;
-    min-height: 34px;
-    height: auto;
-  }
-  .focus-report .analysis-grid {
-    display: block;
-    padding-block: 8px 0;
-  }
-  .focus-report[data-expanded='false'] .focus-section {
-    padding-block: 25px;
-  }
-  .focus-report[data-expanded='false'] .response-section {
-    padding-left: 0;
-  }
-  .focus-cover,
-  .analysis-grid .focus-cover {
-    grid-template-columns: minmax(0, 1fr) 20px;
-    gap: 15px;
-  }
-  .focus-cover .eyebrow {
-    font-size: 9px;
-    margin-bottom: 8px;
-  }
-  .focus-title {
-    font-size: 25px;
-  }
-  .focus-summary,
-  .analysis-grid .focus-summary {
-    grid-column: 1;
-    grid-row: 2;
-    min-width: 0;
-    flex-direction: row;
-    align-items: baseline;
-    gap: 12px;
-  }
-  .focus-summary > span {
-    font-size: 24px;
-    white-space: nowrap;
-    letter-spacing: -0.7px;
-  }
-  .focus-summary small {
-    font-size: 10px;
-  }
-  .focus-cover .focus-open-icon {
-    grid-column: 2;
-    grid-row: 1 / 3;
-  }
-  .focus-report .funnel-section {
-    margin-block: 4px;
-  }
-  .focus-panel-header {
-    padding: 19px 18px;
-    gap: 12px;
-  }
-  .focus-panel-header h3 {
-    font-size: 23px;
-  }
-  .focus-panel-body {
-    padding: 20px 18px;
-  }
-  .focus-panel .native-segment label {
-    padding-inline: 10px;
-  }
-  .focus-panel-night .native-segment label {
-    padding-inline: 8px;
-  }
-  .focus-panel .funnel-layout {
-    gap: 24px;
-  }
-  .focus-panel .plan-control {
-    gap: 8px;
-  }
-  .focus-panel .plan-control .native-segment label {
-    padding-inline: 8px;
-  }
-  .focus-panel .calculator {
-    padding-inline: 14px;
-  }
-  .focus-panel .manager-control {
+  .fog-body .calculator-heading,
+  .fog-body .plan-control {
     flex-wrap: wrap;
   }
-  .focus-panel .headcount {
-    margin-top: 20px;
+}
+@media (max-width: 700px) {
+  .focus-report {
+    padding-top: 44px;
   }
-  .focus-panel .workload strong {
-    font-size: 20px;
+  .fog-canvas {
+    gap: 48px;
+  }
+  .fog-section {
+    display: block;
+    min-height: 0;
+    padding: 24px 0;
+    scroll-margin-top: 24px;
+  }
+  .fog-heading {
+    padding-top: 0;
+  }
+  .fog-cover,
+  .fog-cover:hover,
+  .fog-cover:active {
+    gap: 14px;
+  }
+  .fog-number {
+    font-size: clamp(112px, 27vw, 172px);
+  }
+  .fog-response .fog-number,
+  .fog-team .fog-number {
+    font-size: clamp(92px, 23vw, 148px);
+  }
+  .fog-title {
+    font-size: 32px;
+  }
+  .fog-section:nth-child(even) .fog-cover {
+    align-items: flex-end;
+    text-align: right;
+  }
+  .fog-details {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--motion-unfold) ease;
+  }
+  .fog-section[data-open='true'] .fog-details {
+    grid-template-rows: 1fr;
+  }
+  .fog-reveal {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .fog-body {
+    padding-top: 40px;
+  }
+  .fog-context {
+    margin-bottom: 20px;
+  }
+  .fog-body .calculator-heading {
+    flex-wrap: wrap;
+  }
+  .fog-body .plan-control {
+    flex-wrap: wrap;
   }
 }
-@media (hover: none) {
-  .hover-instruction {
-    display: none;
+@media (forced-colors: active) {
+  .fog-section[data-open='true'] .fog-cover {
+    color: LinkText;
   }
-  .touch-instruction {
-    display: inline;
+  .fog-body .payment-row .funnel-track i {
+    background: Highlight;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --motion-fast: 0ms;
-    --motion-base: 0ms;
-  }
+.focus-toolbar button:hover {
+  color: var(--primary);
+  background: transparent;
 }
