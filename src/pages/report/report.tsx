@@ -124,12 +124,13 @@ function Demand() {
   return (
     <FocusSection
       id="demand"
-      className="analysis-section"
-      label={`Динамика спроса / ${month.name}`}
-      title="Спрос растёт."
+      label={`Тёплые контакты в день / ${month.name}`}
+      title="Спрос"
       summary={
         <>
-          <span data-testid="summary-warm">{month.warm}</span>
+          <span data-testid="warm-kpi">
+            <span data-testid="summary-warm">{month.warm}</span>
+          </span>
           <small>
             тёплых / <span data-testid="summary-hot">{month.hot}</span> горячих
             в день
@@ -154,10 +155,6 @@ function Demand() {
         />
       </div>
       <dl className="demand-kpis" aria-live="polite" aria-atomic="true">
-        <div>
-          <dd data-testid="warm-kpi">{month.warm}</dd>
-          <dt>тёплых контактов в день</dt>
-        </div>
         <div>
           <dd data-testid="hot-kpi">{month.hot}</dd>
           <dt>горячих заявок в день</dt>
@@ -211,20 +208,18 @@ function Response() {
   return (
     <FocusSection
       id="response"
-      className="analysis-section response-section"
       label="Скорость ответа"
-      title="Контакты ждут."
+      title="Ответ"
       summary={
         <>
-          <span>8 ч 40 мин</span>
-          <small>медиана первого касания</small>
+          <span>
+            8<span className="fog-unit">ч</span>40
+          </span>
+          <small>8 часов 40 минут, медиана первого касания</small>
         </>
       }
     >
       <div className="response-lead">
-        <strong>
-          8 <small>ч</small> 40 <small>мин</small>
-        </strong>
         <span>медиана первого касания</span>
       </div>
       <div className="response-bars">
@@ -294,12 +289,11 @@ function Funnel() {
   return (
     <FocusSection
       id="funnel"
-      className="section funnel-section"
       label="Приоритет пилота"
-      title="Горячие заявки – первый приоритет"
+      title="Оплаты"
       summary={
         <>
-          <span>{current.values[3]}%</span>
+          <span data-testid="conversion">{current.values[3]}%</span>
           <small>
             {current.name.toLowerCase()}
             <br />
@@ -346,8 +340,6 @@ function Funnel() {
           ))}
         </div>
         <aside className="funnel-result">
-          <strong data-testid="conversion">{current.values[3]}%</strong>
-          <span>полностью оплатили</span>
           <p>
             {funnel === 'hot'
               ? 'Горячие заявки уже ближе к покупке. В пилоте выделите им ответственного менеджера.'
@@ -375,9 +367,8 @@ function StaffingCalculator() {
   return (
     <FocusSection
       id="team"
-      className="section staffing-section"
       label="Модель команды"
-      title="Посчитаем людей."
+      title="Команда"
       summary={
         <>
           <span>
@@ -590,21 +581,18 @@ export function Report() {
           </div>
         </section>
         <FocusReport>
-          <div className="analysis-grid">
-            <Demand />
-            <Response />
-          </div>
+          <Demand />
+          <Response />
           <Funnel />
           <StaffingCalculator />
           <FocusSection
             id="decision"
-            className="section decision-section"
             label="Следующий шаг"
-            title="Что проверить в пилоте"
+            title="Пилот"
             summary={
               <>
-                <span>3 шага</span>
-                <small>до решения о переходе</small>
+                <span>3</span>
+                <small>3 шага до решения о переходе</small>
               </>
             }
           >
