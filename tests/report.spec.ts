@@ -5,36 +5,27 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
-test('switches demand windows by keyboard without changing report assumptions', async ({
+test('keeps the recommendation visible and reveals supporting evidence', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const windows = page.getByRole('radiogroup', { name: 'Окно обращений' })
-  const evening = windows.getByRole('radio', { name: 'Вечерние 4 часа' })
-  const rest = windows.getByRole('radio', { name: 'Остальное время' })
-  const share = page.getByTestId('clock-share')
-
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    /Спрос\s*не\s*по\s*расписанию\./,
+    /Свой отдел продаж.\s*Начать с пилота./,
   )
-  await expect(windows).toBeVisible()
-  await expect(evening).toBeChecked()
-  await expect(share).toBeVisible()
-  await expect(share).toHaveText('64%')
-
-  await evening.focus()
-  await evening.press('ArrowRight')
-  await expect(rest).toBeFocused()
-  await expect(rest).toBeChecked()
-  await expect(share).toHaveText('36%')
-  await expect(page.getByTestId('warm-kpi')).toHaveText('176')
-  await expect(page.getByTestId('hot-kpi')).toHaveText('18')
+  await expect(
+    page.getByRole('button', { name: 'Показать рекомендацию' }),
+  ).toBeVisible()
+  const evidence = page.getByText('Показатели подрядчика', { exact: true })
+  await evidence.focus()
+  await evidence.press('Enter')
+  await expect(
+    page.getByText('В штате 12 менеджеров', { exact: false }),
+  ).toBeVisible()
+  await evidence.press('Enter')
+  await expect(
+    page.getByText('В штате 12 менеджеров', { exact: false }),
+  ).not.toBeVisible()
   await expect(page.getByTestId('base-staff')).toHaveText('10')
-
-  await rest.press('ArrowLeft')
-  await expect(evening).toBeChecked()
-  await expect(share).toBeVisible()
-  await expect(share).toHaveText('64%')
 })
 
 test('switches months and funnel without changing unrelated staffing assumptions', async ({
@@ -173,7 +164,9 @@ test('serves the decision and baseline figures before JavaScript runs', async ({
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto(baseURL!)
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(/Спрос/)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    /Свой отдел продаж/,
+  )
   await expect(page.getByTestId('warm-kpi')).toHaveText('176')
   await expect(page.getByTestId('base-staff')).toHaveText('10')
   await context.close()
