@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@fontsource/golos-text": "^6.0.0",
+    "@fontsource/unbounded": "^6.0.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.96.0",

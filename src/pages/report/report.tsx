@@ -17,6 +17,48 @@ import { format, funnels, periods, stages } from './data'
 
 const statusNames = { deficit: 'Дефицит', balance: 'Баланс', reserve: 'Резерв' }
 
+function ContactGrid({
+  value,
+  className = '',
+}: {
+  value: number
+  className?: string
+}) {
+  return (
+    <div className={`contact-grid ${className}`} aria-hidden="true">
+      {Array.from({ length: 100 }, (_, index) => (
+        <span key={index} data-active={index < value} />
+      ))}
+    </div>
+  )
+}
+
+function EveningInsight() {
+  return (
+    <figure className="evening-insight" aria-labelledby="evening-caption">
+      <figcaption id="evening-caption">Вечерний поток</figcaption>
+      <div className="evening-stat">
+        <strong>
+          64<span>%</span>
+        </strong>
+        <span>
+          всех контактов
+          <br />
+          приходят вечером
+        </span>
+      </div>
+      <ContactGrid value={64} />
+      <div className="evening-legend">
+        <span>
+          <i />
+          18:30–22:30
+        </span>
+        <span>1 ячейка = 1%</span>
+      </div>
+    </figure>
+  )
+}
+
 function Recommendation() {
   const [open, setOpen] = useState(false)
   return (
@@ -84,8 +126,9 @@ function Demand() {
       className="analysis-section"
       aria-labelledby="demand-title"
     >
+      <span className="eyebrow">Динамика спроса</span>
       <div className="section-title">
-        <h2 id="demand-title">Поток обращений</h2>
+        <h2 id="demand-title">Спрос растёт.</h2>
         <span className="change-label">
           {month.id === 'june'
             ? 'Базовый месяц'
@@ -121,11 +164,11 @@ function Demand() {
             aria-pressed={period === item.id}
             aria-label={`${item.name}: ${item.warm} тёплых контактов, ${item.hot} горячих заявок в день`}
           >
-            <span className="month-label">{item.name}</span>
-            <span className="demand-track" aria-hidden="true">
-              <span style={{ width: `${item.warm / 2}%` }} />
-            </span>
             <span className="month-value">{item.warm}</span>
+            <span className="demand-track" aria-hidden="true">
+              <span style={{ height: `${item.warm / 2}%` }} />
+            </span>
+            <span className="month-label">{item.name}</span>
           </button>
         ))}
       </div>
@@ -159,7 +202,8 @@ function Response() {
       className="analysis-section response-section"
       aria-labelledby="response-title"
     >
-      <h2 id="response-title">Главный риск – скорость ответа</h2>
+      <span className="eyebrow">Скорость ответа</span>
+      <h2 id="response-title">Контакты ждут.</h2>
       <div className="response-lead">
         <strong>
           8 <small>ч</small> 40 <small>мин</small>
@@ -185,24 +229,10 @@ function Response() {
       <p className="chart-caption">
         Ответы за 15 минут входят в долю ответов за 3 часа.
       </p>
-      <div className="evening-window">
-        <div>
-          <b>64% контактов</b>
-          <span>18:30–22:30</span>
-        </div>
-        <div
-          className="day-track"
-          role="img"
-          aria-label="Вечернее окно занимает 4 часа из 24"
-        >
-          <span />
-        </div>
-        <div className="time-labels" aria-hidden="true">
-          <span>00:00</span>
-          <span>12:00</span>
-          <span>24:00</span>
-        </div>
-      </div>
+      <p className="response-takeaway">
+        В пилоте измеряем время до ответа <b>человека</b>. На 65% сообщений
+        сначала отвечает автоматика.
+      </p>
       <details className="disclosure">
         <summary>
           Показатели подрядчика <Plus size={16} aria-hidden="true" />
@@ -252,10 +282,11 @@ function Funnel() {
     >
       <div className="section-heading">
         <div>
-          <h2 id="funnel-title">Горячим заявкам – отдельную очередь</h2>
+          <span className="eyebrow">Приоритет пилота</span>
+          <h2 id="funnel-title">Горячие заявки – первый приоритет</h2>
           <p>
-            Полная оплата за 14 дней. Каждый сегмент начинается со 100
-            обращений.
+            Путь от обращения до полной оплаты за 14 дней. Каждый сегмент
+            начинается со 100 контактов.
           </p>
         </div>
         <SegmentedControl
@@ -323,10 +354,11 @@ function StaffingCalculator() {
     >
       <div className="section-heading">
         <div>
-          <h2 id="team-title">Какой штат потребуется</h2>
+          <span className="eyebrow">Модель команды</span>
+          <h2 id="team-title">Посчитаем людей.</h2>
           <p>
-            48 часов полезной работы в день. Один менеджер даёт 7 часов за
-            смену.
+            Модель полного покрытия: 48 часов работы в день, 7 полезных часов на
+            человека. Размер пилота определяем отдельно.
           </p>
         </div>
       </div>
@@ -490,62 +522,38 @@ export function Report() {
         >
           nova<span>skill</span>
         </a>
-        <span className="report-label">Отдел продаж / Аналитический отчёт</span>
+        <span className="report-label">Отдел продаж</span>
         <nav aria-label="Разделы отчёта">
           <a href="#demand">Данные</a>
-          <a href="#team">Расчёт штата</a>
+          <a href="#funnel">Конверсия</a>
+          <a href="#team">
+            Команда <ArrowUpRight size={14} aria-hidden="true" />
+          </a>
         </nav>
       </header>
       <main id="report">
         <section id="top" className="hero" aria-labelledby="report-title">
-          <div className="hero-meta">
-            <span>Решение для коммерческого директора</span>
-            <span>Июнь–август 2026</span>
-          </div>
           <div className="hero-layout">
             <div className="hero-content">
+              <span className="hero-kicker">
+                <span />
+                Рекомендация: начать с пилота
+              </span>
               <h1 id="report-title">
-                Свой отдел продаж.
+                Свой отдел.
                 <br />
-                <span>Начать с пилота.</span>
+                Начать <span>с вечера.</span>
               </h1>
               <p>
-                Проверить свою команду на вечернем потоке и горячих заявках.
-                Полный переход решать после сравнения скорости ответа, оплат и
-                стоимости продажи.
+                Запустить пилот на вечернем потоке и горячих заявках. Сравнить
+                скорость ответа, оплаты и стоимость продажи.
               </p>
               <Recommendation />
-            </div>
-            <aside
-              className="decision-summary"
-              aria-label="Ориентир штата для полного перехода"
-            >
-              <h2>Ориентир для полного перехода</h2>
-              <div className="staff-equation">
-                <div>
-                  <strong>10</strong>
-                  <span>штат при 5/2</span>
-                </div>
-                <span className="equation-plus">+</span>
-                <div>
-                  <strong>2</strong>
-                  <span>резерв 20%</span>
-                </div>
-              </div>
-              <p>
-                <b>7 менеджеров в смене</b>
-                <br />
-                при 48 ч полезной работы в день.
-              </p>
-              <a href="#team">
-                Проверить расчёт <ArrowUpRight size={15} aria-hidden="true" />
+              <a className="hero-secondary" href="#demand">
+                На чём основано решение <span aria-hidden="true">↓</span>
               </a>
-              <small>
-                Полное покрытие,
-                <br />
-                не размер пилота.
-              </small>
-            </aside>
+            </div>
+            <EveningInsight />
           </div>
         </section>
         <div className="analysis-grid">
@@ -560,7 +568,8 @@ export function Report() {
           aria-labelledby="decision-title"
         >
           <div>
-            <h2 id="decision-title">Условия полного перехода</h2>
+            <span className="eyebrow">Следующий шаг</span>
+            <h2 id="decision-title">Что проверить в пилоте</h2>
             <p>
               Подрядчик остаётся на подхвате, пока своя команда проходит
               проверку.
@@ -605,7 +614,8 @@ export function Report() {
         </section>
       </main>
       <footer className="site-footer">
-        <span>NovaSkill · Учебный сценарий, данные вымышлены.</span>
+        <span className="footer-wordmark">novaskill</span>
+        <span>Июнь–август 2026. Учебный сценарий. Данные вымышлены.</span>
         <span>Источники: условные CRM, телефония и платформа курса.</span>
         <a href="#top">К началу ↑</a>
       </footer>
