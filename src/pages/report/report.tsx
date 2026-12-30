@@ -1,122 +1,14 @@
 import { useState } from 'react'
-import { ArrowRight, ArrowUpRight, Minus, Plus } from 'lucide-react'
+import { ArrowRight, Minus, Plus } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { Slider } from '@/shared/ui/slider'
 import { SegmentedControl } from '@/shared/ui/segmented-control'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/shared/ui/dialog'
+import { Hero } from './hero'
 import { calculateStaffing } from '@/features/staffing/model'
 import { format, funnels, periods, stages } from './data'
 import { FocusReport, FocusSection } from './focus-section'
 
 const statusNames = { deficit: 'Дефицит', balance: 'Баланс', reserve: 'Резерв' }
-
-function ContactGrid({
-  value,
-  className = '',
-}: {
-  value: number
-  className?: string
-}) {
-  return (
-    <div className={`contact-grid ${className}`} aria-hidden="true">
-      {Array.from({ length: 100 }, (_, index) => (
-        <span key={index} data-active={index < value} />
-      ))}
-    </div>
-  )
-}
-
-function EveningInsight() {
-  return (
-    <figure className="evening-insight" aria-labelledby="evening-caption">
-      <figcaption id="evening-caption">Вечерний поток</figcaption>
-      <div className="evening-stat">
-        <strong>
-          64<span>%</span>
-        </strong>
-        <span>
-          всех контактов
-          <br />
-          приходят вечером
-        </span>
-      </div>
-      <ContactGrid value={64} />
-      <div className="evening-legend">
-        <span>
-          <i />
-          18:30–22:30
-        </span>
-        <span>1 ячейка = 1%</span>
-      </div>
-    </figure>
-  )
-}
-
-function Recommendation() {
-  const [open, setOpen] = useState(false)
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          size="lg"
-          className="recommend-button"
-          onClick={() => setOpen(true)}
-        >
-          Показать рекомендацию <ArrowRight aria-hidden="true" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="recommend-dialog">
-        <DialogHeader>
-          <DialogTitle>Свою команду стоит проверить в пилоте.</DialogTitle>
-          <DialogDescription>
-            Начать с вечернего потока и горячих заявок. Подрядчика сохранить для
-            подстраховки.
-          </DialogDescription>
-        </DialogHeader>
-        <ol className="dialog-steps">
-          <li>
-            <b>Организовать вечернее покрытие.</b>
-            <p>
-              С 18:30 до 22:30 приходит 64% контактов. Выделить ответственного
-              за горячие заявки и согласовать срок человеческого ответа.
-            </p>
-          </li>
-          <li>
-            <b>Проверить качество и стоимость.</b>
-            <p>
-              Сравнить время первого человеческого ответа, полные оплаты за 14
-              дней и стоимость продажи на сопоставимых когортах.
-            </p>
-          </li>
-          <li>
-            <b>Решить о полном переходе.</b>
-            <p>
-              Расчётный ориентир: 7 в смене, 10 в штате при 5/2 или 12 с
-              резервом 20%. Размер вечернего пилота нужно определить отдельно.
-            </p>
-          </li>
-        </ol>
-        <p className="fine-print">
-          Без зарплат, комиссии подрядчика и маржи экономическое преимущество
-          собственного отдела не доказано.
-        </p>
-        <DialogClose asChild>
-          <Button size="lg" onClick={() => setOpen(false)}>
-            Вернуться к отчёту
-          </Button>
-        </DialogClose>
-      </DialogContent>
-    </Dialog>
-  )
-}
 
 function Demand() {
   const [period, setPeriod] = useState('august')
@@ -538,48 +430,8 @@ export function Report() {
       <a className="skip-link" href="#report">
         Перейти к отчёту
       </a>
-      <header className="site-header">
-        <a
-          className="wordmark"
-          href="#top"
-          aria-label="NovaSkill, начало отчёта"
-        >
-          nova<span>skill</span>
-        </a>
-        <span className="report-label">Отдел продаж</span>
-        <nav aria-label="Разделы отчёта">
-          <a href="#demand">Данные</a>
-          <a href="#funnel">Конверсия</a>
-          <a href="#team">
-            Команда <ArrowUpRight size={14} aria-hidden="true" />
-          </a>
-        </nav>
-      </header>
       <main id="report">
-        <section id="top" className="hero" aria-labelledby="report-title">
-          <div className="hero-layout">
-            <div className="hero-content">
-              <span className="hero-kicker">
-                <span />
-                Рекомендация: начать с пилота
-              </span>
-              <h1 id="report-title">
-                Свой отдел.
-                <br />
-                Начать <span>с вечера.</span>
-              </h1>
-              <p>
-                Запустить пилот на вечернем потоке и горячих заявках. Сравнить
-                скорость ответа, оплаты и стоимость продажи.
-              </p>
-              <Recommendation />
-              <a className="hero-secondary" href="#demand">
-                На чём основано решение <span aria-hidden="true">↓</span>
-              </a>
-            </div>
-            <EveningInsight />
-          </div>
-        </section>
+        <Hero />
         <FocusReport>
           <Demand />
           <Response />

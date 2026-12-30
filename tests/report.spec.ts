@@ -1,14 +1,36 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
-test('keeps the recommendation visible and reveals supporting evidence', async ({
+async function waitForIntroReveal(page: Page) {
+  await expect
+    .poll(() =>
+      page
+        .locator('.intro-percent, .intro-navigation, .intro-reveal')
+        .evaluateAll((elements) =>
+          elements.every((element) => {
+            const style = getComputedStyle(element)
+            return (
+              style.opacity === '1' &&
+              ['none', 'blur(0px)'].includes(style.filter) &&
+              (!element.classList.contains('intro-reveal') ||
+                Number.parseFloat(style.getPropertyValue('--fog-radius')) ===
+                  1600)
+            )
+          }),
+        ),
+    )
+    .toBe(true)
+}
+
+test('reveals the recommendation and its supporting evidence', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.getByRole('button', { name: 'Раскрыть первый экран' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     /Свой отдел.\s*Начать с вечера./,
   )
@@ -100,6 +122,8 @@ test('recalculates workload, status, schedules and reserve', async ({
 test('opens recommendation, traps focus and restores it on Escape', async ({
   page,
 }) => {
+  await page.getByRole('button', { name: 'Раскрыть первый экран' }).click()
+  await waitForIntroReveal(page)
   const trigger = page
     .getByRole('button', { name: 'Показать рекомендацию' })
     .first()
@@ -117,6 +141,18 @@ test('opens recommendation, traps focus and restores it on Escape', async ({
       await dialog.evaluate((el) => el.contains(document.activeElement)),
     ).toBe(true)
   }
+  await page
+    .locator('[data-slot="dialog-content"], [data-slot="dialog-overlay"]')
+    .evaluateAll(async (elements) => {
+      await Promise.all(
+        elements.flatMap((element) =>
+          element
+            .getAnimations({ subtree: true })
+            .map((animation) => animation.finished),
+        ),
+      )
+    })
+  await expect(dialog).toHaveCSS('opacity', '1')
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze()
@@ -146,6 +182,9 @@ test('has no accessibility violations, overflow or runtime errors', async ({
       await page
         .getByRole('button', { name: 'Раскрыть всё', exact: true })
         .click()
+      await page.getByRole('button', { name: 'Раскрыть первый экран' }).click()
+      await expect(page.getByTestId('hero-percent')).toBeVisible()
+      await waitForIntroReveal(page)
       await expect
         .poll(() =>
           page.locator('.fog-body').evaluateAll((elements) =>
@@ -187,16 +226,18 @@ test('has no accessibility violations, overflow or runtime errors', async ({
   expect(errors).toEqual([])
 })
 
-test('serves the decision and baseline figures before JavaScript runs', async ({
+test('serves the centered figure and baseline report before JavaScript runs', async ({
   browser,
   baseURL,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto(baseURL!)
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(
-    /Свой отдел/,
-  )
+  await expect(page.getByTestId('hero-number')).toHaveText('64')
+  await expect(page.getByTestId('hero-number')).toBeVisible()
+  await expect(page.getByTestId('hero-percent')).not.toBeVisible()
+  await expect(page.locator('#report-title')).toContainText(/Свой отдел/)
+  await expect(page.locator('#report-title')).not.toBeVisible()
   await expect(page.getByTestId('summary-warm')).toHaveText('176')
   await expect(page.getByTestId('summary-hot')).toHaveText('18')
   await expect(page.getByText('10–12', { exact: true })).toBeVisible()
@@ -383,4 +424,158 @@ test('preserves the selected month when inline details are reopened', async ({
   await expect(
     details.getByRole('radio', { name: 'Июнь', exact: true }),
   ).toBeChecked()
+})
+
+test('starts with only the centered 64 and keeps the header and copy out of navigation', async ({
+  page,
+}, testInfo) => {
+  await page.evaluate(() => document.fonts.ready)
+  const hero = page.locator('section#top')
+  const number = page.getByTestId('hero-number')
+  const trigger = hero.getByRole('button', { name: 'Раскрыть первый экран' })
+  await expect(number).toHaveText('64')
+  await expect(number).toBeVisible()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByTestId('hero-percent')).not.toBeVisible()
+  for (const id of ['hero-navigation', 'hero-details']) {
+    await expect(page.locator(`#${id}`)).toHaveAttribute('aria-hidden', 'true')
+    await expect(page.locator(`#${id}`)).toHaveAttribute('inert', '')
+  }
+  await expect(hero.getByRole('navigation')).toHaveCount(0)
+  await expect(hero.getByRole('heading')).toHaveCount(0)
+  await expect(
+    hero.getByRole('button', { name: 'Показать рекомендацию' }),
+  ).toHaveCount(0)
+  const heroBounds = await hero.boundingBox()
+  const numberBounds = await number.boundingBox()
+  expect(numberBounds!.x + numberBounds!.width / 2).toBeCloseTo(
+    heroBounds!.x + heroBounds!.width / 2,
+    0,
+  )
+  expect(numberBounds!.y + numberBounds!.height / 2).toBeCloseTo(
+    heroBounds!.y + heroBounds!.height / 2,
+    0,
+  )
+  const compactViewport =
+    testInfo.project.name === 'mobile'
+      ? { width: 320, height: 568 }
+      : { width: 1280, height: 600 }
+  await page.setViewportSize(compactViewport)
+  await expect
+    .poll(async () => {
+      const bounds = await number.boundingBox()
+      return bounds!.y + bounds!.height / 2
+    })
+    .toBeCloseTo(compactViewport.height / 2, 0)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByTestId('hero-percent')).not.toBeVisible()
+  await trigger.focus()
+  await trigger.press('Tab')
+  await expect(
+    page.getByRole('button', { name: 'Спрос', exact: true }),
+  ).toBeFocused()
+})
+
+test('reveals the first screen and header together on hover without moving the number or report', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'Touch uses explicit opening')
+  await page.evaluate(() => document.fonts.ready)
+  const hero = page.locator('section#top')
+  const trigger = hero.getByRole('button', { name: 'Раскрыть первый экран' })
+  const measureLayout = () =>
+    page.evaluate(() => {
+      const number = document.querySelector('[data-testid="hero-number"]')!
+      const hero = document.getElementById('top')!
+      const demand = document.getElementById('demand')!
+      const numberBounds = number.getBoundingClientRect()
+      return {
+        height: document.documentElement.scrollHeight,
+        number: {
+          left: numberBounds.left,
+          top: numberBounds.top + scrollY,
+          width: numberBounds.width,
+          height: numberBounds.height,
+        },
+        heroHeight: hero.getBoundingClientRect().height,
+        demandTop: demand.getBoundingClientRect().top + scrollY,
+      }
+    })
+  const layout = await measureLayout()
+  await trigger.hover()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByTestId('hero-percent')).toBeVisible()
+  await expect(page.locator('#hero-navigation')).toHaveAttribute(
+    'aria-hidden',
+    'false',
+  )
+  await expect(page.locator('#hero-navigation')).not.toHaveAttribute('inert')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(
+    hero.getByRole('button', { name: 'Показать рекомендацию' }),
+  ).toBeVisible()
+  await page.locator('#hero-navigation').hover()
+  await page.waitForTimeout(300)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  expect(await measureLayout()).toEqual(layout)
+  await page.mouse.move(-10, -10)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByTestId('hero-percent')).not.toBeVisible()
+  await expect(page.locator('#hero-navigation')).toHaveAttribute('inert', '')
+  expect(await measureLayout()).toEqual(layout)
+})
+
+test('opens the first screen with keyboard and restores the 64 focus on Escape', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'Keyboard flow')
+  const hero = page.locator('section#top')
+  const trigger = hero.getByRole('button', { name: 'Раскрыть первый экран' })
+  for (const activation of ['Enter', 'Space']) {
+    await trigger.focus()
+    await trigger.press(activation)
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByTestId('hero-percent')).toBeVisible()
+    await page.keyboard.press('Tab')
+    expect(
+      await page
+        .locator('#hero-navigation')
+        .evaluate((element) => element.contains(document.activeElement)),
+    ).toBe(true)
+    await page.mouse.move(-10, -10)
+    await page.waitForTimeout(300)
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Escape')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await expect(trigger).toBeFocused()
+    await expect(page.locator('#hero-navigation')).toHaveAttribute('inert', '')
+    await expect(page.locator('#hero-details')).toHaveAttribute('inert', '')
+  }
+})
+
+test('opens and closes the first screen by touch without shifting following sections', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'Touch flow')
+  await page.evaluate(() => document.fonts.ready)
+  const trigger = page.getByRole('button', { name: 'Раскрыть первый экран' })
+  const measureLayout = () =>
+    page
+      .locator('#demand')
+      .evaluate((element) => element.getBoundingClientRect().top + scrollY)
+  const demandTop = await measureLayout()
+  await trigger.tap()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByTestId('hero-percent')).toBeVisible()
+  await expect(
+    page.getByRole('navigation', { name: 'Разделы отчёта' }),
+  ).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  expect(await measureLayout()).toBe(demandTop)
+  await trigger.tap()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByTestId('hero-percent')).not.toBeVisible()
+  await expect(page.locator('#hero-navigation')).toHaveAttribute('inert', '')
+  await expect(page.locator('#hero-details')).toHaveAttribute('inert', '')
+  expect(await measureLayout()).toBe(demandTop)
 })
