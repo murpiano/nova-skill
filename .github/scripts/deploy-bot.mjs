@@ -12,7 +12,7 @@ const secrets = Object.fromEntries(
 )
 if (required.some((name) => !secrets[name]))
   throw Error('Missing bot deployment secrets')
-const webhookSecret = secrets.TELEGRAM_WEBHOOK_SECRET
+const { TELEGRAM_WEBHOOK_SECRET: webhookSecret } = secrets
 const origin = process.env.BOT_PUBLIC_URL
 if (!origin || new URL(origin).protocol !== 'https:')
   throw Error('BOT_PUBLIC_URL must be HTTPS')
