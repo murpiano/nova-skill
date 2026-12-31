@@ -4,9 +4,15 @@ import { Button } from '@/shared/ui/button'
 import { Slider } from '@/shared/ui/slider'
 import { SegmentedControl } from '@/shared/ui/segmented-control'
 import { Hero } from './hero'
+import { ScrollProgress } from './scroll-progress'
 import { calculateStaffing } from '@/features/staffing/model'
 import { format, funnels, periods, stages } from './data'
-import { FocusReport, FocusSection } from './focus-section'
+import {
+  FocusReport,
+  FocusSection,
+  FocusSections,
+  VisibilityToggle,
+} from './focus-section'
 
 const statusNames = { deficit: 'Дефицит', balance: 'Баланс', reserve: 'Резерв' }
 
@@ -16,7 +22,7 @@ function Demand() {
   return (
     <FocusSection
       id="demand"
-      label={`Тёплые контакты в день / ${month.name}`}
+      label="Тёплые контакты в день"
       title="Спрос"
       summary={
         <>
@@ -185,7 +191,10 @@ function Funnel() {
       title="Оплаты"
       summary={
         <>
-          <span data-testid="conversion">{current.values[3]}%</span>
+          <span data-testid="conversion">
+            {current.values[3]}
+            <span className="fog-unit fog-symbol">%</span>
+          </span>
           <small>
             {current.name.toLowerCase()}
             <br />
@@ -264,7 +273,9 @@ function StaffingCalculator() {
       summary={
         <>
           <span>
-            {result.baseHeadcount}–{result.reserveHeadcount}
+            {result.baseHeadcount}
+            <span className="fog-unit fog-symbol">–</span>
+            {result.reserveHeadcount}
           </span>
           <small>штат для полного покрытия</small>
         </>
@@ -426,13 +437,15 @@ function StaffingCalculator() {
 
 export function Report() {
   return (
-    <>
+    <FocusReport>
+      <ScrollProgress />
       <a className="skip-link" href="#report">
         Перейти к отчёту
       </a>
       <main id="report">
+        <VisibilityToggle />
         <Hero />
-        <FocusReport>
+        <FocusSections>
           <Demand />
           <Response />
           <Funnel />
@@ -491,7 +504,7 @@ export function Report() {
               комиссии подрядчика и маржи.
             </p>
           </FocusSection>
-        </FocusReport>
+        </FocusSections>
       </main>
       <footer className="site-footer">
         <span className="footer-wordmark">novaskill</span>
@@ -499,6 +512,6 @@ export function Report() {
         <span>Источники: условные CRM, телефония и платформа курса.</span>
         <a href="#top">К началу ↑</a>
       </footer>
-    </>
+    </FocusReport>
   )
 }

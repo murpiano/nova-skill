@@ -26,6 +26,20 @@ async function waitForIntroReveal(page: Page) {
     .toBe(true)
 }
 
+async function revealVisibilityToggle(page: Page) {
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+    if ((await page.locator('section[data-open="true"]').count()) === 0) {
+      await page.getByRole('button', { name: 'Раскрыть первый экран' }).tap()
+    } else {
+      await page.touchscreen.tap(1, 1)
+    }
+  } else {
+    await page.mouse.move(1, 1)
+  }
+  await expect(page.locator('.visibility-control')).toHaveCSS('opacity', '1')
+  return page.getByRole('switch', { name: 'Скрывать содержимое' })
+}
+
 test('reveals the recommendation and its supporting evidence', async ({
   page,
 }) => {
@@ -37,7 +51,7 @@ test('reveals the recommendation and its supporting evidence', async ({
   await expect(
     page.getByRole('button', { name: 'Показать рекомендацию' }),
   ).toBeVisible()
-  await page.getByRole('button', { name: 'Раскрыть всё', exact: true }).click()
+  await (await revealVisibilityToggle(page)).uncheck()
   const evidence = page.getByText('Показатели подрядчика', { exact: true })
   await evidence.focus()
   await evidence.press('Enter')
@@ -54,8 +68,11 @@ test('reveals the recommendation and its supporting evidence', async ({
 test('switches months and funnel without changing unrelated staffing assumptions', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Раскрыть всё', exact: true }).click()
+  await (await revealVisibilityToggle(page)).uncheck()
   await expect(page.getByTestId('warm-kpi')).toHaveText('176')
+  await expect(page.locator('#demand .fog-context')).toHaveText(
+    'Тёплые контакты в день',
+  )
   await page
     .getByRole('radiogroup', { name: 'Период наблюдения' })
     .getByRole('radio', { name: 'Июнь', exact: true })
@@ -67,6 +84,9 @@ test('switches months and funnel without changing unrelated staffing assumptions
     .getByRole('radio', { name: 'Июль', exact: true })
     .click()
   await expect(page.getByTestId('warm-kpi')).toHaveText('127')
+  await expect(page.locator('#demand .fog-context')).toHaveText(
+    'Тёплые контакты в день',
+  )
   await page
     .getByRole('button', {
       name: 'Август: 176 тёплых контактов, 18 горячих заявок в день',
@@ -85,7 +105,7 @@ test('switches months and funnel without changing unrelated staffing assumptions
 test('recalculates workload, status, schedules and reserve', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Раскрыть всё', exact: true }).click()
+  await (await revealVisibilityToggle(page)).uncheck()
   await expect(page.getByTestId('status')).toHaveText('Баланс')
   await page.getByRole('button', { name: 'Уменьшить число менеджеров' }).click()
   await expect(page.getByTestId('status')).toHaveText('Дефицит')
@@ -127,6 +147,25 @@ test('opens recommendation, traps focus and restores it on Escape', async ({
   const trigger = page
     .getByRole('button', { name: 'Показать рекомендацию' })
     .first()
+  await trigger.scrollIntoViewIfNeeded()
+  const measureBackground = () =>
+    page.evaluate(() => ({
+      scrollY,
+      width: document.documentElement.clientWidth,
+      elements: ['body', '#report', '#top', '.intro-number', '#demand'].map(
+        (selector) => {
+          const box = document.querySelector(selector)!.getBoundingClientRect()
+          return {
+            selector,
+            x: box.x,
+            y: box.y,
+            width: box.width,
+            height: box.height,
+          }
+        },
+      ),
+    }))
+  const background = await measureBackground()
   await trigger.click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
@@ -153,6 +192,7 @@ test('opens recommendation, traps focus and restores it on Escape', async ({
       )
     })
   await expect(dialog).toHaveCSS('opacity', '1')
+  expect(await measureBackground()).toEqual(background)
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze()
@@ -165,6 +205,353 @@ test('opens recommendation, traps focus and restores it on Escape', async ({
   await page.keyboard.press('Escape')
   await expect(dialog).not.toBeVisible()
   await expect(trigger).toBeFocused()
+  await expect.poll(measureBackground).toEqual(background)
+})
+
+test('restores recommendation focus while the whole report stays revealed', async ({
+  page,
+}) => {
+  const toggle = await revealVisibilityToggle(page)
+  await toggle.uncheck()
+  await waitForIntroReveal(page)
+  const trigger = page.getByRole('button', { name: 'Показать рекомендацию' })
+  await trigger.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).not.toBeVisible()
+  await expect(trigger).toBeFocused()
+  await expect(toggle).not.toBeChecked()
+  for (const id of [
+    'top',
+    'demand',
+    'response',
+    'funnel',
+    'team',
+    'decision',
+  ]) {
+    await expect(page.locator(`section#${id}`)).toHaveAttribute(
+      'data-open',
+      'true',
+    )
+  }
+})
+
+test('reveals the global toggle with content and preserves keyboard access', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name === 'mobile',
+    'Pointer and keyboard visibility',
+  )
+  const control = page.locator('.visibility-control')
+  const toggle = page.getByRole('switch', { name: 'Скрывать содержимое' })
+  await expect(control).toHaveCSS('opacity', '0')
+  await expect(toggle).toBeChecked()
+  await page.mouse.move(1, 1)
+  await expect(control).toHaveCSS('opacity', '1')
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await expect(control).toHaveCSS('opacity', '0')
+  await page.mouse.move(2, 2)
+  await expect(control).toHaveCSS('opacity', '1')
+  await page.mouse.move(-10, -10)
+  await expect(control).toHaveCSS('opacity', '0')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await expect(toggle).toBeFocused()
+  await expect(control).toHaveCSS('opacity', '1')
+  await toggle.press('Space')
+  await expect(toggle).not.toBeChecked()
+})
+
+test('conceals every section when the pointer leaves the viewport, including pinned details', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'Mouse viewport exit')
+  const section = page.locator('#demand')
+  await section.scrollIntoViewIfNeeded()
+  await section.getByRole('button', { name: 'Спрос', exact: true }).click()
+  await expect(section).toHaveAttribute('data-open', 'true')
+  await section.getByRole('radio', { name: 'Июнь', exact: true }).click()
+  await page.mouse.move(-10, -10)
+  await expect(page.locator('.visibility-control')).toHaveCSS('opacity', '0')
+  await expect(
+    section.getByRole('button', { name: 'Спрос', exact: true }),
+  ).toBeFocused()
+  await expect(page.locator('.fog-section[data-open="true"]')).toHaveCount(0)
+  await expect(page.locator('#top')).toHaveAttribute('data-open', 'false')
+  await page.waitForTimeout(400)
+  await expect(page.locator('.fog-section[data-open="true"]')).toHaveCount(0)
+  await section.hover()
+  await expect(section).toHaveAttribute('data-open', 'true')
+  await page.getByRole('switch', { name: 'Скрывать содержимое' }).click()
+  await page.mouse.move(-10, -10)
+  await expect(section).toHaveAttribute('data-open', 'true')
+})
+
+test('reveals content and the global toggle together on touch and keeps it available', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'Touch visibility')
+  const control = page.locator('.visibility-control')
+  const toggle = page.getByRole('switch', { name: 'Скрывать содержимое' })
+  await expect(control).toHaveCSS('opacity', '0')
+  await page.touchscreen.tap(1, 1)
+  await expect(control).toHaveCSS('opacity', '0')
+  await expect(page.locator('#top')).toHaveAttribute('data-open', 'false')
+  await page.getByRole('button', { name: 'Раскрыть первый экран' }).tap()
+  await expect(page.locator('#top')).toHaveAttribute('data-open', 'true')
+  await expect(control).toHaveCSS('opacity', '1')
+  await expect(toggle).toBeChecked()
+  await page.locator('#demand').scrollIntoViewIfNeeded()
+  await expect(control).toHaveCSS('opacity', '1')
+  await toggle.tap()
+  await expect(toggle).not.toBeChecked()
+  await expect(page.locator('#demand-details')).toHaveAttribute(
+    'aria-hidden',
+    'false',
+  )
+})
+
+test('starts the switch and content reveal in the same animation frame', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'Pointer reveal timing')
+  for (const [id, contentSelector] of [
+    ['top', '.intro-navigation'],
+    ['demand', '#demand .fog-body'],
+  ]) {
+    await page.mouse.move(-10, -10)
+    await page.reload()
+    await page.evaluate(() => document.fonts.ready)
+    await page
+      .locator(`#${id}`)
+      .evaluate((element) =>
+        element.scrollIntoView({ block: 'center', behavior: 'instant' }),
+      )
+    await page.evaluate((selector) => {
+      const control = document.querySelector('.visibility-control')!
+      const content = document.querySelector(selector)!
+      const frames: { control: number; content: number }[] = []
+      const capture = { running: true, frames }
+      Object.assign(window, { revealCapture: capture })
+      function sample() {
+        frames.push({
+          control: Number(getComputedStyle(control).opacity),
+          content: Number(getComputedStyle(content).opacity),
+        })
+        if (capture.running) requestAnimationFrame(sample)
+      }
+      sample()
+    }, contentSelector)
+    const box = (await page.locator(`#${id}`).boundingBox())!
+    await page.mouse.move(box.x + 8, Math.max(50, box.y + box.height / 2))
+    await expect(page.locator('.visibility-control')).toHaveCSS('opacity', '1')
+    await expect(page.locator(contentSelector)).toHaveCSS('opacity', '1')
+    const frames = await page.evaluate(() => {
+      const capture = (
+        window as typeof window & {
+          revealCapture: {
+            running: boolean
+            frames: { control: number; content: number }[]
+          }
+        }
+      ).revealCapture
+      capture.running = false
+      return capture.frames
+    })
+    expect(frames[0], `${id}: both start hidden`).toEqual({
+      control: 0,
+      content: 0,
+    })
+    expect(frames.some((frame) => frame.control > 0 && frame.control < 1)).toBe(
+      true,
+    )
+    expect(
+      Math.max(
+        ...frames.map((frame) => Math.abs(frame.control - frame.content)),
+      ),
+      `${id}: no early switch or faster fade`,
+    ).toBeLessThan(0.02)
+  }
+})
+
+test('tracks document scrolling, resize and disclosure height with a quiet progress line', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const progress = page.locator('.scroll-progress')
+  await expect(progress).toHaveAttribute('aria-hidden', 'true')
+  await expect(progress).toHaveCSS('height', '2px')
+  await expect(progress).toHaveCSS('position', 'fixed')
+  await expect(progress).toHaveCSS('pointer-events', 'none')
+  await expect(progress).toHaveCSS('opacity', '0.22')
+  expect(
+    await progress.evaluate(
+      (element) =>
+        getComputedStyle(element).backgroundColor ===
+        getComputedStyle(document.querySelector('.visibility-track')!)
+          .backgroundColor,
+    ),
+  ).toBe(true)
+
+  const measurement = () =>
+    progress.evaluate((element) => {
+      const root = document.documentElement
+      const range = root.scrollHeight - root.clientHeight
+      return {
+        actual: new DOMMatrixReadOnly(getComputedStyle(element).transform).a,
+        expected: range > 0 ? Math.min(1, Math.max(0, scrollY / range)) : 0,
+        scrollY,
+        height: root.scrollHeight,
+      }
+    })
+  const expectCurrentProgress = async () => {
+    await expect
+      .poll(async () => {
+        const { actual, expected } = await measurement()
+        return Math.abs(actual - expected)
+      })
+      .toBeLessThan(0.002)
+  }
+  await expectCurrentProgress()
+  expect((await measurement()).actual).toBe(0)
+  await (await revealVisibilityToggle(page)).uncheck()
+  await page.evaluate(() => window.scrollTo({ top: 200, behavior: 'instant' }))
+  await expectCurrentProgress()
+  const beforeDisclosure = await measurement()
+  expect(beforeDisclosure.actual).toBeGreaterThan(0)
+  await page.locator('#demand details').evaluate((element) => {
+    ;(element as HTMLDetailsElement).open = true
+  })
+  await expect
+    .poll(async () => (await measurement()).height)
+    .toBeGreaterThan(beforeDisclosure.height)
+  await expectCurrentProgress()
+  const afterDisclosure = await measurement()
+  expect(afterDisclosure.scrollY).toBe(beforeDisclosure.scrollY)
+  expect(afterDisclosure.actual).toBeLessThan(beforeDisclosure.actual)
+
+  const viewport = page.viewportSize()!
+  await page.setViewportSize({
+    width: viewport.width,
+    height: viewport.height - 100,
+  })
+  await expectCurrentProgress()
+  await page.evaluate(() =>
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: 'instant',
+    }),
+  )
+  await expect.poll(async () => (await measurement()).actual).toBe(1)
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await expect.poll(async () => (await measurement()).actual).toBe(0)
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true)
+})
+
+test('switches hiding for the whole report without resetting selected data', async ({
+  page,
+}, testInfo) => {
+  const toggle = page.getByRole('switch', { name: 'Скрывать содержимое' })
+  const sections = ['top', 'demand', 'response', 'funnel', 'team', 'decision']
+  const expectReportState = async (open: boolean) => {
+    for (const id of sections) {
+      await expect(page.locator(`section#${id}`)).toHaveAttribute(
+        'data-open',
+        String(open),
+      )
+    }
+    await expect(page.locator('#hero-navigation')).toHaveAttribute(
+      'aria-hidden',
+      String(!open),
+    )
+    await expect(page.locator('#hero-details')).toHaveAttribute(
+      'aria-hidden',
+      String(!open),
+    )
+    for (const id of sections.slice(1)) {
+      await expect(page.locator(`#${id}-details`)).toHaveAttribute(
+        'aria-hidden',
+        String(!open),
+      )
+    }
+  }
+  await expect(page.locator('.visibility-control')).toHaveCSS('opacity', '0')
+  await expect(toggle).toBeChecked()
+  await expect(toggle).toHaveAttribute('title', 'Скрывать содержимое')
+  await expectReportState(false)
+  await expect(
+    page.getByRole('button', { name: /^Свернуть/, includeHidden: true }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole('button', {
+      name: 'Раскрыть всё',
+      exact: true,
+      includeHidden: true,
+    }),
+  ).toHaveCount(0)
+
+  await revealVisibilityToggle(page)
+  await toggle.uncheck()
+  await expect(toggle).not.toBeChecked()
+  await expectReportState(true)
+  await waitForIntroReveal(page)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(
+    page.getByRole('navigation', { name: 'Разделы отчёта' }),
+  ).toBeVisible()
+  await page
+    .getByRole('radiogroup', { name: 'Период наблюдения' })
+    .getByRole('radio', { name: 'Июнь', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'Уменьшить число менеджеров' }).click()
+  await expect(page.getByTestId('warm-kpi')).toHaveText('92')
+  await expect(page.getByTestId('status')).toHaveText('Дефицит')
+  await page
+    .locator('#decision')
+    .evaluate((element) =>
+      element.scrollIntoView({ block: 'center', behavior: 'instant' }),
+    )
+  await page.mouse.move(-10, -10)
+  await page.waitForTimeout(300)
+  await expectReportState(true)
+
+  await revealVisibilityToggle(page)
+  await toggle.check()
+  await expect(toggle).toBeChecked()
+  await expectReportState(false)
+  await expect(page.getByTestId('summary-warm')).toHaveText('92')
+  await toggle.focus()
+  await toggle.press('Space')
+  await expect(toggle).not.toBeChecked()
+  await expectReportState(true)
+  await expect(
+    page.getByRole('radio', { name: 'Июнь', exact: true }),
+  ).toBeChecked()
+  await expect(
+    page.getByRole('slider', { name: 'Менеджеров в смене' }),
+  ).toHaveAttribute('aria-valuenow', '6')
+  await expect(page.getByTestId('status')).toHaveText('Дефицит')
+  await toggle.press('Space')
+  await expect(toggle).toBeChecked()
+  await expectReportState(false)
+  const demand = page.locator('#demand')
+  const trigger = demand.getByRole('button', { name: 'Спрос', exact: true })
+  if (testInfo.project.name === 'mobile') await trigger.tap()
+  else await trigger.hover()
+  await expect(demand).toHaveAttribute('data-open', 'true')
+  await expect(
+    demand.getByRole('radio', { name: 'Июнь', exact: true }),
+  ).toBeChecked()
+  await expect(page.locator('#team')).toHaveAttribute('data-open', 'false')
+  await page.reload()
+  await expect(toggle).toBeChecked()
+  await expectReportState(false)
 })
 
 test('has no accessibility violations, overflow or runtime errors', async ({
@@ -179,10 +566,7 @@ test('has no accessibility violations, overflow or runtime errors', async ({
   await page.evaluate(() => document.fonts.ready)
   for (const expanded of [false, true]) {
     if (expanded) {
-      await page
-        .getByRole('button', { name: 'Раскрыть всё', exact: true })
-        .click()
-      await page.getByRole('button', { name: 'Раскрыть первый экран' }).click()
+      await (await revealVisibilityToggle(page)).uncheck()
       await expect(page.getByTestId('hero-percent')).toBeVisible()
       await waitForIntroReveal(page)
       await expect
@@ -254,10 +638,16 @@ test('keeps summaries visible and closed details out of keyboard and accessibili
   await expect(trigger).toBeVisible()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   for (const id of ['demand', 'response', 'funnel', 'team', 'decision']) {
-    const details = page.locator(`section#${id} #${id}-details`)
+    const section = page.locator(`section#${id}`)
+    const details = section.locator(`#${id}-details`)
     await expect(details).toHaveAttribute('aria-hidden', 'true')
     await expect(details).toHaveAttribute('inert', '')
+    for (const label of await section.locator('.fog-title, .fog-unit').all()) {
+      await expect(label).not.toBeVisible()
+    }
   }
+  await expect(page.locator('#response .fog-unit')).toHaveText('ч')
+  await expect(page.locator('#funnel .fog-unit')).toHaveText('%')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('radio')).toHaveCount(0)
   await expect(page.getByRole('slider')).toHaveCount(0)
@@ -269,6 +659,108 @@ test('keeps summaries visible and closed details out of keyboard and accessibili
   await expect(
     page.getByRole('button', { name: 'Ответ', exact: true }),
   ).toBeFocused()
+})
+
+test('reveals section titles and units without moving their numbers', async ({
+  page,
+}, testInfo) => {
+  await page.evaluate(() => document.fonts.ready)
+  for (const [id, title] of [
+    ['demand', 'Спрос'],
+    ['response', 'Ответ'],
+    ['funnel', 'Оплаты'],
+    ['team', 'Команда'],
+    ['decision', 'Пилот'],
+  ]) {
+    const section = page.locator(`section#${id}`)
+    const trigger = section.getByRole('button', { name: title, exact: true })
+    const labels = section.locator('.fog-title, .fog-unit')
+    const expectNumberAligned = async () => {
+      if (testInfo.project.name === 'mobile') return
+      await expect
+        .poll(
+          () =>
+            section.evaluate((element) => {
+              const number = element
+                .querySelector('.fog-number')!
+                .getBoundingClientRect()
+              const details = element
+                .querySelector('.fog-details')!
+                .getBoundingClientRect()
+              return Math.abs(
+                number.top +
+                  number.height / 2 -
+                  details.top -
+                  details.height / 2,
+              )
+            }),
+          `${title}: number is vertically centered against its details`,
+        )
+        .toBeLessThan(0.5)
+    }
+    await trigger.scrollIntoViewIfNeeded()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    for (const label of await labels.all())
+      await expect(label).not.toBeVisible()
+    const measureNumbers = () =>
+      section
+        .locator('.fog-number > span')
+        .first()
+        .evaluate((element) => {
+          const walker = document.createTreeWalker(
+            element,
+            NodeFilter.SHOW_TEXT,
+          )
+          const boxes = []
+          let node: Node | null
+          while ((node = walker.nextNode())) {
+            if (
+              !node.textContent?.trim() ||
+              node.parentElement?.closest('.fog-unit')
+            )
+              continue
+            const range = document.createRange()
+            range.selectNodeContents(node)
+            const box = range.getBoundingClientRect()
+            boxes.push({
+              left: box.left,
+              top: box.top + scrollY,
+              width: box.width,
+              height: box.height,
+            })
+          }
+          return boxes
+        })
+    await expectNumberAligned()
+    const numbers = await measureNumbers()
+    expect(numbers.length).toBeGreaterThan(0)
+    if (testInfo.project.name === 'mobile') await trigger.tap()
+    else await trigger.hover()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    for (const label of await labels.all()) {
+      await expect(label).toBeVisible()
+      await expect(label).toHaveCSS('opacity', '1')
+    }
+    expect(await measureNumbers()).toEqual(numbers)
+    await expectNumberAligned()
+    if (id === 'demand' && testInfo.project.name !== 'mobile') {
+      const disclosure = section.locator('details.disclosure')
+      await disclosure.locator('summary').click()
+      await expect(disclosure).toHaveAttribute('open', '')
+      await expectNumberAligned()
+      await disclosure.locator('summary').click()
+      await expect(disclosure).not.toHaveAttribute('open')
+      await expectNumberAligned()
+      expect(await measureNumbers()).toEqual(numbers)
+    }
+    if (testInfo.project.name === 'mobile') await trigger.tap()
+    else await page.mouse.move(-10, -10)
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    for (const label of await labels.all())
+      await expect(label).not.toBeVisible()
+    expect(await measureNumbers()).toEqual(numbers)
+    await expectNumberAligned()
+  }
 })
 
 test('reveals details inside the section on hover without shifting the report', async ({
@@ -322,7 +814,7 @@ test('reveals details inside the section on hover without shifting the report', 
     'aria-hidden',
     'false',
   )
-  await page.mouse.move(0, 0)
+  await page.mouse.move(-10, -10)
   await expect(response.locator('#response-details')).toHaveAttribute(
     'aria-hidden',
     'true',
@@ -330,6 +822,204 @@ test('reveals details inside the section on hover without shifting the report', 
   await expect(details).toHaveAttribute('aria-hidden', 'true')
   await expect(page.getByRole('radio')).toHaveCount(0)
   await expectStableLayout()
+})
+
+test('reveals each section across the viewport and keeps its controls usable', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'Touch uses explicit opening')
+  await page.evaluate(() => document.fonts.ready)
+  const ids = ['top', 'demand', 'response', 'funnel', 'team', 'decision']
+  for (const id of ids) {
+    const section = page.locator(`section#${id}`)
+    await section.evaluate((element) =>
+      element.scrollIntoView({ block: 'center', behavior: 'instant' }),
+    )
+    const positions = await section.evaluate((element) => {
+      const box = element.getBoundingClientRect()
+      const width = document.documentElement.getBoundingClientRect().right
+      return {
+        y: Math.min(innerHeight - 1, Math.max(1, box.top + box.height / 2)),
+        x: [1, Math.floor(width / 2), width - 1],
+      }
+    })
+    for (const x of positions.x) {
+      await page.mouse.move(-10, -10)
+      await expect(section).toHaveAttribute('data-open', 'false')
+      await page.mouse.move(x, positions.y)
+      await expect(section).toHaveAttribute('data-open', 'true')
+      if (id === 'top') {
+        await expect(page.locator('#hero-navigation')).toHaveAttribute(
+          'aria-hidden',
+          'false',
+        )
+      } else {
+        await expect(section.locator(`#${id}-details`)).toHaveAttribute(
+          'aria-hidden',
+          'false',
+        )
+      }
+    }
+    if (id === 'demand') {
+      await section.getByRole('radio', { name: 'Июнь', exact: true }).click()
+      await expect(section.getByTestId('warm-kpi')).toHaveText('92')
+    }
+    if (id === 'team') {
+      await section
+        .getByRole('button', { name: 'Уменьшить число менеджеров' })
+        .click()
+      await expect(section.getByTestId('status')).toHaveText('Дефицит')
+    }
+    const previous = ids[ids.indexOf(id) - 1]
+    if (previous)
+      await expect(page.locator(`section#${previous}`)).toHaveAttribute(
+        'data-open',
+        'false',
+      )
+  }
+  await page.mouse.move(-10, -10)
+  await expect(page.locator('section#decision')).toHaveAttribute(
+    'data-open',
+    'false',
+  )
+})
+
+test('follows a stationary pointer through sections when scrolling down and back up', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'Mouse wheel interaction')
+  await page.evaluate(() => document.fonts.ready)
+  const pointer = { x: 1, y: Math.floor(page.viewportSize()!.height / 2) }
+  await page.mouse.move(pointer.x, pointer.y)
+  await expect(page.locator('section#top')).toHaveAttribute('data-open', 'true')
+  const ids = ['top', 'demand', 'response', 'funnel', 'team', 'decision']
+  for (const id of [
+    'demand',
+    'response',
+    'funnel',
+    'team',
+    'decision',
+    'team',
+    'funnel',
+    'response',
+    'demand',
+    'top',
+  ]) {
+    const section = page.locator(`section#${id}`)
+    const delta = await section.evaluate((element, pointerY) => {
+      const box = element.getBoundingClientRect()
+      return box.top + box.height / 2 - pointerY
+    }, pointer.y)
+    await page.mouse.wheel(0, delta)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          ({ x, y }) => document.elementFromPoint(x, y)?.closest('section')?.id,
+          pointer,
+        ),
+      )
+      .toBe(id)
+    await expect(section).toHaveAttribute('data-open', 'true')
+    const details = id === 'top' ? '#hero-details' : `#${id}-details`
+    await expect(section.locator(details)).toHaveAttribute(
+      'aria-hidden',
+      'false',
+    )
+    for (const other of ids.filter((other) => other !== id)) {
+      await expect(page.locator(`section#${other}`)).toHaveAttribute(
+        'data-open',
+        'false',
+      )
+    }
+  }
+})
+
+test('reveals the hero and hidden toggle on wheel without pointer movement after reload', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'Mouse wheel interaction')
+  const viewport = page.viewportSize()!
+  const pointer = {
+    x: Math.floor(viewport.width / 2),
+    y: Math.floor(viewport.height / 2),
+  }
+  await page.mouse.move(pointer.x, pointer.y)
+  await page.reload()
+  await page.evaluate(() => document.fonts.ready)
+  const control = page.locator('.visibility-control')
+  await expect(control).toHaveCSS('opacity', '0')
+  const hero = page.locator('section#top')
+  await expect(hero).toHaveAttribute('data-open', 'false')
+  const beforeScroll = await page.evaluate(() => scrollY)
+  await page.mouse.wheel(0, 120)
+  await expect
+    .poll(() => page.evaluate(() => scrollY))
+    .toBeGreaterThan(beforeScroll)
+  await expect(control).toHaveCSS('opacity', '1')
+  await expect(hero).toHaveAttribute('data-open', 'true')
+  await expect(hero.locator('#hero-details')).toHaveAttribute(
+    'aria-hidden',
+    'false',
+  )
+  await expect(
+    page.getByRole('switch', { name: 'Скрывать содержимое' }),
+  ).toBeChecked()
+  let previousId = 'top'
+  for (const id of ['response', 'demand', 'response', 'demand', 'top']) {
+    const section = page.locator(`section#${id}`)
+    const delta = await section.evaluate((element, pointerY) => {
+      const box = element.getBoundingClientRect()
+      return box.top + box.height / 2 - pointerY
+    }, pointer.y)
+    await page.mouse.wheel(0, delta)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          ({ x, y }) => document.elementFromPoint(x, y)?.closest('section')?.id,
+          pointer,
+        ),
+      )
+      .toBe(id)
+    await expect(section).toHaveAttribute('data-open', 'true')
+    await expect(page.locator(`section#${previousId}`)).toHaveAttribute(
+      'data-open',
+      'false',
+    )
+    previousId = id
+  }
+})
+
+test('closes the hovered section on pointer exit after scrolling to another section', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'Mouse wheel interaction')
+  await page.evaluate(() => document.fonts.ready)
+  const height = page.viewportSize()!.height
+  const demand = page.locator('section#demand')
+  const response = page.locator('section#response')
+  const pointer = { x: 1, y: Math.floor(height / 4) }
+  await page.mouse.move(pointer.x, pointer.y)
+  const delta = await demand.evaluate(
+    (element, viewportHeight) =>
+      element.getBoundingClientRect().bottom - viewportHeight / 2,
+    height,
+  )
+  await page.mouse.wheel(0, delta)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.closest('section')?.id,
+        pointer,
+      ),
+    )
+    .toBe('demand')
+  await expect(demand).toHaveAttribute('data-open', 'true')
+  await page.mouse.move(pointer.x, Math.floor((height * 3) / 4))
+  await expect(response).toHaveAttribute('data-open', 'true')
+  await expect(demand).toHaveAttribute('data-open', 'false')
+  await page.mouse.move(-10, -10)
+  await expect(response).toHaveAttribute('data-open', 'false')
+  await expect(page.locator('section[data-open="true"]')).toHaveCount(0)
 })
 
 test('opens inline details by click, Enter or Space and restores focus on Escape', async ({
@@ -340,7 +1030,7 @@ test('opens inline details by click, Enter or Space and restores focus on Escape
   const trigger = section.getByRole('button', { name: 'Команда', exact: true })
   const details = section.locator('#team-details')
   for (const activation of ['click', 'Enter', 'Space']) {
-    await page.mouse.move(0, 0)
+    await page.mouse.move(-10, -10)
     if (activation === 'click') {
       await trigger.click()
     } else {
@@ -357,8 +1047,6 @@ test('opens inline details by click, Enter or Space and restores focus on Escape
       ),
       `${activation}: Tab reaches controls inside the expanded section`,
     ).toBe(true)
-    await page.mouse.move(0, 0)
-    await page.waitForTimeout(300)
     await expect(details).toHaveAttribute('aria-hidden', 'false')
     await expect(
       details.getByRole('slider', { name: 'Менеджеров в смене' }),

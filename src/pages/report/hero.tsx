@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
+import { useReportFocus } from './report-focus'
+import { useScrollHover } from './use-scroll-hover'
 import {
   Dialog,
   DialogClose,
@@ -75,18 +77,32 @@ function Recommendation({
 }
 
 export function Hero() {
-  const [revealed, setRevealed] = useState(false)
+  const {
+    expanded,
+    heroRevealed: revealed,
+    setHeroRevealed: setRevealed,
+  } = useReportFocus()
   const [dialogOpen, setDialogOpen] = useState(false)
+  const section = useRef<HTMLElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pointerInside = useRef(false)
+  const pointerIntent = useRef(false)
   const pinned = useRef(false)
   const dismissed = useRef(false)
-  const open = revealed || dialogOpen
+  const open = expanded || revealed || dialogOpen
 
   function clearTimer() {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
+  }
+
+  function revealOnHover() {
+    if (open || dismissed.current || timer.current !== null) return
+    timer.current = setTimeout(() => {
+      timer.current = null
+      setRevealed(true)
+    }, 140)
   }
 
   function close() {
@@ -97,54 +113,131 @@ export function Hero() {
     trigger.current?.focus({ preventScroll: true })
   }
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const notePointer = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse') pointerIntent.current = true
+    }
+    const noteWheel = () => {
+      pointerIntent.current = true
+    }
+    const noteKeyboard = () => {
+      pointerIntent.current = false
+    }
+    const resetPointer = () => {
+      clearTimer()
+      pointerInside.current = false
+      pinned.current = false
+      dismissed.current = false
+    }
+    const leaveViewport = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') resetPointer()
+    }
+    document.documentElement.addEventListener('pointerleave', leaveViewport)
+    window.addEventListener('blur', resetPointer)
+    document.addEventListener('pointermove', notePointer, { passive: true })
+    document.addEventListener('keydown', noteKeyboard)
+    document.addEventListener('wheel', noteWheel, {
+      passive: true,
+      capture: true,
+    })
+    return () => {
+      document.documentElement.removeEventListener(
+        'pointerleave',
+        leaveViewport,
+      )
+      window.removeEventListener('blur', resetPointer)
+      document.removeEventListener('pointermove', notePointer)
+      document.removeEventListener('keydown', noteKeyboard)
+      document.removeEventListener('wheel', noteWheel, true)
+    }
+  }, [])
+
+  useEffect(() => {
+    pinned.current = false
+    dismissed.current = false
+    return () => {
       if (timer.current !== null) clearTimeout(timer.current)
+      timer.current = null
+    }
+  }, [expanded])
+
+  function leave() {
+    pointerInside.current = false
+    dismissed.current = false
+    clearTimer()
+    const focused = document.activeElement
+    const keyboardInside =
+      focused &&
+      section.current?.contains(focused) &&
+      focused.matches(':focus-visible')
+    if (dialogOpen || keyboardInside) return
+    pinned.current = false
+    timer.current = setTimeout(() => {
+      timer.current = null
+      setRevealed(false)
+    }, 180)
+  }
+
+  useScrollHover(
+    section,
+    () => {
+      pointerInside.current = true
+      pointerIntent.current = true
+      clearTimer()
+      revealOnHover()
     },
-    [],
+    leave,
+    !expanded,
+  )
+
+  const number = (
+    <>
+      <span data-testid="hero-number">64</span>
+      <span
+        className="intro-percent"
+        data-testid="hero-percent"
+        aria-hidden="true"
+      >
+        %
+      </span>
+    </>
   )
 
   return (
     <section
+      ref={section}
       id="top"
       className="hero hero-intro"
       data-open={open}
+      data-expanded={expanded}
       aria-label="Решение о собственной команде продаж"
       onPointerEnter={(event) => {
-        if (event.pointerType === 'mouse') pointerInside.current = true
+        if (event.pointerType !== 'mouse') return
+        pointerInside.current = true
+        if (pointerIntent.current) {
+          clearTimer()
+          revealOnHover()
+        }
       }}
       onPointerMove={(event) => {
-        if (
-          event.pointerType !== 'mouse' ||
-          open ||
-          dismissed.current ||
-          timer.current !== null
+        if (event.pointerType !== 'mouse') return
+        pointerIntent.current = true
+        revealOnHover()
+      }}
+      onWheel={(event) => {
+        const underPointer = document.elementFromPoint(
+          event.clientX,
+          event.clientY,
         )
-          return
-        timer.current = setTimeout(() => {
-          timer.current = null
-          setRevealed(true)
-        }, 140)
+        if (!underPointer || !event.currentTarget.contains(underPointer)) return
+        dismissed.current = false
+        revealOnHover()
       }}
       onPointerLeave={(event) => {
-        if (event.pointerType !== 'mouse') return
-        pointerInside.current = false
-        dismissed.current = false
-        clearTimer()
-        const focused = document.activeElement
-        const keyboardInside =
-          focused &&
-          event.currentTarget.contains(focused) &&
-          focused.matches(':focus-visible')
-        if (dialogOpen || keyboardInside) return
-        pinned.current = false
-        timer.current = setTimeout(() => {
-          timer.current = null
-          setRevealed(false)
-        }, 180)
+        if (event.pointerType === 'mouse') leave()
       }}
       onFocusCapture={(event) => {
-        if (event.target !== trigger.current) {
+        if (!expanded && event.target !== trigger.current) {
           clearTimer()
           setRevealed(true)
         }
@@ -153,7 +246,8 @@ export function Hero() {
         if (
           !event.currentTarget.contains(event.relatedTarget) &&
           !pointerInside.current &&
-          !dialogOpen
+          !dialogOpen &&
+          !expanded
         ) {
           clearTimer()
           pinned.current = false
@@ -165,40 +259,40 @@ export function Hero() {
           event.key === 'Escape' &&
           event.currentTarget.contains(event.target as Node) &&
           open &&
-          !dialogOpen
+          !dialogOpen &&
+          !expanded
         ) {
           event.preventDefault()
           close()
         }
       }}
     >
-      <Button
-        ref={trigger}
-        variant="ghost"
-        className="intro-number"
-        aria-label="Раскрыть первый экран"
-        aria-describedby="intro-description"
-        aria-expanded={open}
-        aria-controls="hero-navigation hero-details"
-        onClick={() => {
-          if (pinned.current && open) close()
-          else {
-            clearTimer()
-            pinned.current = true
-            dismissed.current = false
-            setRevealed(true)
-          }
-        }}
-      >
-        <span data-testid="hero-number">64</span>
-        <span
-          className="intro-percent"
-          data-testid="hero-percent"
-          aria-hidden="true"
+      {expanded ? (
+        <div className="intro-number" aria-describedby="intro-description">
+          {number}
+        </div>
+      ) : (
+        <Button
+          ref={trigger}
+          variant="ghost"
+          className="intro-number"
+          aria-label="Раскрыть первый экран"
+          aria-describedby="intro-description"
+          aria-expanded={open}
+          aria-controls="hero-navigation hero-details"
+          onClick={() => {
+            if (pinned.current && open) close()
+            else {
+              clearTimer()
+              pinned.current = true
+              dismissed.current = false
+              setRevealed(true)
+            }
+          }}
         >
-          %
-        </span>
-      </Button>
+          {number}
+        </Button>
+      )}
       <span className="sr-only" id="intro-description">
         64% контактов приходят с 18:30 до 22:30. Открыть решение и навигацию.
       </span>

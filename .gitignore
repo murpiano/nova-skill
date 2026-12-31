@@ -6,7 +6,12 @@ playwright-report/
 test-results/
 .playwright-mcp/
 .env*
+.secrets/
+.bot-state/
 *.tsbuildinfo
 *.local
 .repository-policy/
 .kysaro/*.md
+
+.wrangler/
+.dev.vars*

@@ -1,31 +1,28 @@
 import {
-  createContext,
-  useContext,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ReactNode,
 } from 'react'
 import { Button } from '@/shared/ui/button'
+import { useScrollHover } from './use-scroll-hover'
 
-type ActiveSection = { id: string; pinned: boolean } | null
+import {
+  FocusContext,
+  useReportFocus,
+  type ActiveSection,
+  type FocusState,
+} from './report-focus'
 
-type FocusState = {
-  active: ActiveSection
-  expanded: boolean
-  preview: (id: string) => void
-  leave: (id: string, preserveKeyboardFocus: boolean) => void
-  pin: (id: string) => void
-  close: (id: string) => void
-}
-
-const FocusContext = createContext<FocusState | null>(null)
 const HOVER_INTENT_MS = 140
 const LEAVE_GRACE_MS = 180
 
 export function FocusReport({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<ActiveSection>(null)
   const [expanded, setExpanded] = useState(false)
+  const [controlsVisible, setControlsVisible] = useState(false)
+  const [heroRevealed, setHeroRevealed] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   function clearTimer() {
@@ -43,6 +40,34 @@ export function FocusReport({ children }: { children: ReactNode }) {
   const value: FocusState = {
     active,
     expanded,
+    controlsVisible,
+    setControlsVisible,
+    conceal() {
+      clearTimer()
+      const focused = document.activeElement
+      const owner = focused?.closest('section[data-open="true"]')
+      if (!expanded && owner) {
+        const cover = owner.querySelector<HTMLButtonElement>(
+          '.fog-cover, .intro-number',
+        )
+        if (cover && focused !== cover) cover.focus({ preventScroll: true })
+      }
+      setControlsVisible(false)
+      setActive(null)
+      setHeroRevealed(false)
+    },
+    heroRevealed,
+    setHeroRevealed(revealed) {
+      setHeroRevealed(revealed)
+      if (revealed) setControlsVisible(true)
+    },
+    toggleExpanded() {
+      clearTimer()
+      setActive(null)
+      setHeroRevealed(false)
+      setExpanded(!expanded)
+      setControlsVisible(true)
+    },
     preview(id) {
       clearTimer()
       if (expanded) return
@@ -50,11 +75,12 @@ export function FocusReport({ children }: { children: ReactNode }) {
         setActive((current) =>
           current?.pinned ? current : { id, pinned: false },
         )
+        setControlsVisible(true)
       }, HOVER_INTENT_MS)
     },
     leave(id, preserveKeyboardFocus) {
       clearTimer()
-      if (preserveKeyboardFocus) return
+      if (expanded || preserveKeyboardFocus) return
       setActive((current) =>
         current?.id === id ? { ...current, pinned: false } : current,
       )
@@ -66,7 +92,9 @@ export function FocusReport({ children }: { children: ReactNode }) {
     },
     pin(id) {
       clearTimer()
+      if (expanded) return
       setActive({ id, pinned: true })
+      setControlsVisible(true)
     },
     close(id) {
       clearTimer()
@@ -74,25 +102,70 @@ export function FocusReport({ children }: { children: ReactNode }) {
     },
   }
 
+  return <FocusContext.Provider value={value}>{children}</FocusContext.Provider>
+}
+
+export function VisibilityToggle() {
+  const focus = useReportFocus()
+  const restore = useEffectEvent(() => {
+    if (focus.expanded || focus.heroRevealed || focus.active) {
+      focus.setControlsVisible(true)
+    }
+  })
+  const hide = useEffectEvent(() => focus.conceal())
+
+  useEffect(() => {
+    const show = () => restore()
+    const conceal = () => hide()
+    const leave = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') conceal()
+    }
+    const root = document.documentElement
+    document.addEventListener('pointermove', show, { passive: true })
+    document.addEventListener('pointerdown', show, { passive: true })
+    document.addEventListener('wheel', show, { passive: true })
+    document.addEventListener('focusin', show)
+    root.addEventListener('pointerleave', leave)
+    window.addEventListener('blur', conceal)
+    return () => {
+      document.removeEventListener('pointermove', show)
+      document.removeEventListener('pointerdown', show)
+      document.removeEventListener('wheel', show)
+      document.removeEventListener('focusin', show)
+      root.removeEventListener('pointerleave', leave)
+      window.removeEventListener('blur', conceal)
+    }
+  }, [])
+
   return (
-    <FocusContext.Provider value={value}>
-      <div className="focus-report" data-expanded={expanded}>
-        <div className="fog-canvas">{children}</div>
-        <div className="focus-toolbar">
-          <Button
-            variant="ghost"
-            aria-pressed={expanded}
-            onClick={() => {
-              clearTimer()
-              setActive(null)
-              setExpanded(!expanded)
-            }}
-          >
-            {expanded ? 'Свернуть детали' : 'Раскрыть всё'}
-          </Button>
-        </div>
-      </div>
-    </FocusContext.Provider>
+    <div
+      className="visibility-control"
+      data-visible={focus.controlsVisible}
+      data-expanded={focus.expanded}
+    >
+      <Button
+        variant="ghost"
+        className="visibility-toggle"
+        role="switch"
+        aria-checked={!focus.expanded}
+        aria-label="Скрывать содержимое"
+        title="Скрывать содержимое"
+        onClick={focus.toggleExpanded}
+      >
+        <span className="visibility-track" aria-hidden="true">
+          <span className="visibility-thumb" />
+        </span>
+      </Button>
+    </div>
+  )
+}
+
+export function FocusSections({ children }: { children: ReactNode }) {
+  const { expanded } = useReportFocus()
+  return (
+    <div className="focus-report" data-expanded={expanded}>
+      <div className="fog-canvas">{children}</div>
+    </div>
   )
 }
 
@@ -109,11 +182,11 @@ export function FocusSection({
   summary: ReactNode
   children: ReactNode
 }) {
-  const focus = useContext(FocusContext)
+  const focus = useReportFocus()
+  const section = useRef<HTMLElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const detail = useRef<HTMLDivElement>(null)
   const pointerInside = useRef(false)
-  if (!focus) throw new Error('FocusSection requires FocusReport')
   const open = focus.expanded || focus.active?.id === id
 
   function setOrigin(clientX?: number, clientY?: number) {
@@ -132,6 +205,27 @@ export function FocusSection({
     node.style.setProperty('--fog-reach', `${radius}px`)
   }
 
+  function enter(x: number, y: number) {
+    pointerInside.current = true
+    if (!open) setOrigin(x, y)
+    focus.preview(id)
+  }
+
+  function leave() {
+    pointerInside.current = false
+    const focused = document.activeElement
+    focus.leave(
+      id,
+      Boolean(
+        focused &&
+        section.current?.contains(focused) &&
+        focused.matches(':focus-visible'),
+      ),
+    )
+  }
+
+  useScrollHover(section, enter, leave, !focus.expanded)
+
   const cover = (
     <>
       <span className="fog-number" id={`${id}-summary`}>
@@ -143,28 +237,16 @@ export function FocusSection({
 
   return (
     <section
+      ref={section}
       id={id}
       className={`fog-section fog-${id}`}
       data-open={open}
       aria-labelledby={`${id}-title`}
       onPointerEnter={(event) => {
-        if (event.pointerType !== 'mouse') return
-        pointerInside.current = true
-        if (!open) setOrigin(event.clientX, event.clientY)
-        focus.preview(id)
+        if (event.pointerType === 'mouse') enter(event.clientX, event.clientY)
       }}
       onPointerLeave={(event) => {
-        if (event.pointerType !== 'mouse') return
-        pointerInside.current = false
-        const focused = document.activeElement
-        focus.leave(
-          id,
-          Boolean(
-            focused &&
-            event.currentTarget.contains(focused) &&
-            focused.matches(':focus-visible'),
-          ),
-        )
+        if (event.pointerType === 'mouse') leave()
       }}
       onFocusCapture={(event) => {
         if (event.target !== trigger.current) focus.pin(id)
@@ -222,19 +304,6 @@ export function FocusSection({
           <div className="fog-body" ref={detail}>
             <p className="eyebrow fog-context">{label}</p>
             {children}
-            {!focus.expanded && (
-              <Button
-                variant="ghost"
-                className="fog-dismiss"
-                aria-label="Свернуть раздел"
-                onClick={() => {
-                  focus.close(id)
-                  trigger.current?.focus({ preventScroll: true })
-                }}
-              >
-                Свернуть
-              </Button>
-            )}
           </div>
         </div>
       </div>

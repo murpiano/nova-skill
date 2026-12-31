@@ -84,6 +84,7 @@
   }
   body {
     margin: 0;
+    overflow-x: clip;
     background: var(--background);
     color: var(--foreground);
     font: 14px/1.6 var(--font-body);
@@ -151,9 +152,14 @@
     background: var(--primary);
   }
 }
+/* The root already reserves scrollbar space while a modal locks scrolling. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+}
 .site-header,
 main,
-.site-footer {
+.site-footer,
+.visibility-control {
   width: min(1280px, calc(100% - 96px));
   margin-inline: auto;
 }
@@ -1064,7 +1070,8 @@ main,
 @media (max-width: 1100px) {
   .site-header,
   main,
-  .site-footer {
+  .site-footer,
+  .visibility-control {
     width: calc(100% - 64px);
   }
   .hero {
@@ -1248,7 +1255,8 @@ main,
 @media (max-width: 600px) {
   .site-header,
   main,
-  .site-footer {
+  .site-footer,
+  .visibility-control {
     width: calc(100% - 32px);
   }
   .site-header {
@@ -1580,7 +1588,8 @@ main,
 @media (max-width: 350px) {
   .site-header,
   main,
-  .site-footer {
+  .site-footer,
+  .visibility-control {
     width: calc(100% - 24px);
   }
   .hero {
@@ -1662,6 +1671,20 @@ main,
   inherits: false;
   initial-value: 0px;
 }
+.hero-intro,
+.fog-section {
+  isolation: isolate;
+}
+.hero-intro::before,
+.fog-section::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  z-index: -1;
+}
 .focus-report {
   padding: 48px 0 24px;
 }
@@ -1670,6 +1693,7 @@ main,
   gap: 24px;
 }
 .fog-section {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   column-gap: clamp(40px, 7vw, 104px);
@@ -1679,11 +1703,12 @@ main,
   scroll-margin-top: 40px;
 }
 .fog-heading {
+  position: relative;
   grid-column: 1;
   grid-row: 1;
   margin: 0;
   min-width: 0;
-  align-self: start;
+  align-self: center;
   padding-top: 0;
 }
 .fog-details {
@@ -1751,6 +1776,28 @@ main,
   font-size: 0.38em;
   letter-spacing: -0.03em;
 }
+.fog-unit.fog-symbol {
+  margin: 0;
+  font-size: 1em;
+  letter-spacing: inherit;
+}
+.fog-title,
+.fog-unit {
+  opacity: 0;
+  visibility: hidden;
+  filter: blur(6px);
+  transition:
+    opacity var(--motion-unfold) ease,
+    filter var(--motion-reveal) ease,
+    visibility 0s var(--motion-reveal);
+}
+.fog-section[data-open='true'] .fog-title,
+.fog-section[data-open='true'] .fog-unit {
+  opacity: 1;
+  visibility: visible;
+  filter: blur(0);
+  transition-delay: 0s;
+}
 .fog-title {
   font-size: clamp(30px, 3.4vw, 44px);
   font-weight: 400;
@@ -1786,26 +1833,6 @@ main,
 .fog-context {
   margin-bottom: 24px;
   color: var(--primary);
-}
-.fog-dismiss {
-  min-height: 44px;
-  padding: 0;
-  margin-top: 16px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-.fog-dismiss:hover {
-  color: var(--primary);
-  background: transparent;
-}
-.focus-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 24px;
-}
-.focus-toolbar button {
-  color: var(--muted-foreground);
-  font-size: 12px;
 }
 .demand-controls {
   display: flex;
@@ -1923,6 +1950,13 @@ main,
   border-radius: 0;
   background: transparent;
 }
+@media (min-width: 701px) {
+  .fog-title {
+    position: absolute;
+    top: calc(100% + 18px);
+    left: 0;
+  }
+}
 @media (max-width: 900px) and (min-width: 701px) {
   .fog-section {
     column-gap: 32px;
@@ -2013,11 +2047,6 @@ main,
     background: Highlight;
   }
 }
-.focus-toolbar button:hover {
-  color: var(--primary);
-  background: transparent;
-}
-
 .hero-intro {
   --intro-number-size: clamp(180px, 30svh, 300px);
   position: relative;
@@ -2076,6 +2105,7 @@ main,
     visibility 0s var(--motion-reveal);
 }
 .hero-intro .intro-navigation {
+  padding-right: 56px;
   position: absolute;
   top: 0;
   left: 0;
@@ -2181,5 +2211,111 @@ main,
     width: auto;
     margin-top: 16px;
     justify-content: center;
+  }
+}
+
+.visibility-control {
+  position: fixed;
+  inset-inline: 0;
+  top: 26px;
+  z-index: 40;
+  margin-inline: auto;
+  opacity: 0;
+  filter: blur(6px);
+  pointer-events: none;
+  transition:
+    opacity var(--motion-unfold) ease,
+    filter var(--motion-reveal) ease;
+}
+.visibility-control[data-visible='true'],
+.visibility-control:has(:focus-visible) {
+  opacity: 1;
+  filter: blur(0);
+}
+.visibility-control:has(:focus-visible),
+.visibility-control[data-expanded='true'] {
+  transition: none;
+}
+.visibility-toggle,
+.visibility-toggle:hover,
+.visibility-toggle:active {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin-left: auto;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+.visibility-control[data-visible='true'] .visibility-toggle,
+.visibility-control:has(:focus-visible) .visibility-toggle {
+  pointer-events: auto;
+}
+.visibility-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.visibility-track {
+  display: flex;
+  align-items: center;
+  width: 36px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--muted-foreground);
+  transition: background var(--motion-base) ease;
+}
+.visibility-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--card);
+  transition: transform var(--motion-base) var(--motion-standard);
+}
+.visibility-toggle[aria-checked='true'] .visibility-track {
+  background: var(--primary);
+}
+.visibility-toggle[aria-checked='true'] .visibility-thumb {
+  transform: translateX(16px);
+}
+.scroll-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  height: 2px;
+  background: var(--primary);
+  opacity: 0.22;
+  pointer-events: none;
+  transform: scaleX(var(--scroll-progress, 0));
+  transform-origin: left center;
+}
+.focus-report[data-expanded='true'] .fog-body,
+.focus-report[data-expanded='true'] .fog-title,
+.focus-report[data-expanded='true'] .fog-unit,
+.focus-report[data-expanded='true'] .fog-details,
+.hero-intro[data-expanded='true'] .intro-percent,
+.hero-intro[data-expanded='true'] .intro-navigation,
+.hero-intro[data-expanded='true'] .intro-reveal {
+  mask-image: none;
+  transition: none;
+}
+@media (max-width: 600px) {
+  .visibility-control {
+    top: 16px;
+  }
+}
+@media (forced-colors: active) {
+  .visibility-track {
+    outline: 1px solid ButtonText;
+    background: Canvas;
+  }
+  .visibility-toggle[aria-checked='true'] .visibility-track {
+    background: Highlight;
+  }
+  .visibility-thumb {
+    background: ButtonText;
   }
 }

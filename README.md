@@ -1,70 +1,105 @@
 # NovaSkill
 
-NovaSkill helps a sales director compare incoming demand, response speed and team capacity in a browser on desktop or mobile. Explore staffing scenarios and a gradual transition from outsourced sales to an in-house team.
+NovaSkill помогает коммерческому директору оценить переход к собственному отделу продаж в браузере на компьютере или смартфоне. Telegram-бот сохраняет присланный email в Google Таблицу с результатами обоих заданий.
 
 [![CI](https://github.com/murpiano/nova-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/murpiano/nova-skill/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-informational)](LICENSE)
+[![Лицензия: MIT](https://img.shields.io/badge/license-MIT-informational)](LICENSE)
 
-[Demo](https://murpiano.github.io/nova-skill/)
+[Демонстрация](https://murpiano.github.io/nova-skill/)&emsp;[Telegram-бот](https://t.me/iloyou_novaskill_murpiano_bot)&emsp;[Итоговая таблица](https://docs.google.com/spreadsheets/d/1a4DoSIDg8M3tLoE16s2E9jn19yd4UIEYDwSr3jJ3rF4/edit)
 
-[What you can do](#what-you-can-do)&emsp;[Install](#install)&emsp;[Rough edges](#rough-edges)
+[Возможности](#возможности)&emsp;[Запуск](#запуск)&emsp;[Ограничения](#ограничения)
 
-## What you can do
+## Возможности
 
-- Compare daily warm contacts and hot leads across June, July and August 2026.
-- Switch between two conversion funnels, each normalized to 100 incoming contacts.
-- Adjust the number of managers on shift and see workload, capacity and deficit or reserve.
-- Compare five-day and six-day working weeks with an explicit reserve assumption.
-- Open a recommendation and inspect the staffing formulas.
+- Сравнение тёплых контактов и горячих заявок за июнь, июль и август 2026 года.
+- Переключение двух воронок, каждая рассчитана на 100 входящих контактов.
+- Расчёт нагрузки, дефицита и резерва при изменении числа менеджеров в смене.
+- Сравнение пятидневной и шестидневной рабочей недели с настраиваемым резервом.
+- Управленческая рекомендация и объяснение формул расчёта штата.
+- Раскрытие подробностей при наведении, касании или с клавиатуры. Тумблер позволяет показать всё сразу.
+- Приём email через Telegram и сохранение на листе «Задача 2» рядом с результатами первого задания.
 
-## How it works
+## Как это работает
 
-All business figures are fictional and supplied by the assessment brief. The report runs locally in the browser, without accounts, a database or external data services.
+### Отчёт
 
-The baseline assumes 48 useful working hours per day and 7 useful hours per manager. Round the daily requirement up first: `ceil(48 / 7) = 7` managers. Covering seven days with a five-day employee schedule requires `ceil(7 × 7 / 5) = 10` employees. An additional 20% capacity assumption gives `ceil(7 × 7 / 5 × 1.2) = 12`. This is additional capacity, not a 20% absence rate.
+Все бизнес-показатели вымышлены и взяты из условия задания. Отчёт работает в браузере без регистрации и внешних источников данных.
 
-The six-shift interpretation is available separately: 9 base employees or 10 with 20% extra capacity. Period selection changes observed demand, not the fixed workload assumption. Warm and hot populations are not added together because their overlap is unknown.
+Базовое допущение: 48 часов полезной работы в день и 7 полезных часов на менеджера. Сначала округляется ежедневная потребность: `ceil(48 / 7) = 7` менеджеров в смене. Для семидневной работы отдела при графике сотрудника 5/2 нужно `ceil(7 × 7 / 5) = 10` сотрудников. Дополнительный резерв 20% даёт `ceil(7 × 7 / 5 × 1.2) = 12`. Это дополнительная мощность, а не доля отсутствующих сотрудников.
 
-The implementation uses React, TypeScript, Vite, Tailwind CSS and shadcn/ui primitives. The report is rendered to HTML at build time, then enhanced with interactive controls. Fonts are served with the application.
+Отдельно доступен график из шести смен в неделю: 9 сотрудников без резерва или 10 с резервом 20%. Выбор месяца меняет наблюдаемый спрос, но не фиксированное допущение о трудозатратах. Тёплые контакты и горячие заявки не суммируются: их пересечение неизвестно.
 
-## Install
+Стек страницы: React, TypeScript, Vite, Tailwind CSS и компоненты shadcn/ui. HTML формируется при сборке, интерактивы подключаются в браузере. Шрифты поставляются вместе со страницей.
 
-### For users
+### Telegram-бот
 
-Open the [Demo](https://murpiano.github.io/nova-skill/), choose a month, then move the staffing slider. The interface is in Russian. No registration is required.
+Бот принимает один email в личном сообщении. После успешной записи отвечает подтверждением. Неверный адрес предлагает исправить. Команды `/start` и `/help` объясняют работу.
 
-### For developers
+В лист «Задача 2» записываются email, время получения по Москве и идентификатор сообщения Telegram. Повторная доставка одного сообщения не создаёт вторую строку. Отдельная повторная отправка того же адреса считается новым обращением. Значения записываются как текст, а не как формулы.
 
-Requires Node.js 24 and pnpm 12.18.0.
+Код страницы находится в `src/`, бота – в `bot/`. Локально бот получает сообщения через polling. Для внешнего размещения предусмотрен webhook в Cloudflare Workers с постоянной последовательной очередью Durable Objects. Секреты хранятся отдельно от исходного кода. Google Таблицы доступны боту через сервисный аккаунт с правами редактора только нужного файла.
+
+## Запуск
+
+### Для пользователей
+
+Откройте страницу [Демонстрация](https://murpiano.github.io/nova-skill/), наведите мышь на цифру или коснитесь её на смартфоне. Выберите месяц, переключите воронку и измените число менеджеров.
+
+Откройте [Telegram-бота](https://t.me/iloyou_novaskill_murpiano_bot), нажмите «Запустить» и отправьте тестовый адрес, например `name@example.com`. Проверьте появление строки на листе «Задача 2» в [итоговой таблице](https://docs.google.com/spreadsheets/d/1a4DoSIDg8M3tLoE16s2E9jn19yd4UIEYDwSr3jJ3rF4/edit). Устанавливать проект не нужно. Для бота нужен аккаунт Telegram.
+
+Таблица предназначена для открытой проверки задания. Используйте вымышленные адреса, которыми можно поделиться по публичной ссылке.
+
+### Для разработчиков
+
+Нужны Node.js 24 и pnpm 12.18.0.
 
 ```bash
 git clone https://github.com/murpiano/nova-skill.git
 cd nova-skill
 pnpm install --frozen-lockfile
+```
+
+Настройте `.env.bot.local` по [инструкции бота](bot/SETUP.md). Затем одна команда запускает страницу и бот:
+
+```bash
 pnpm dev
 ```
 
-The development server prints its local URL. `pnpm build` creates the static site in `dist`. `pnpm preview` serves that production build locally.
+`Ctrl+C` останавливает оба процесса. Для разработки используйте отдельного бота: один Telegram-бот не может одновременно получать сообщения через внешний webhook и локальный polling.
 
-## Testing
+| Команда           | Назначение                                     |
+| ----------------- | ---------------------------------------------- |
+| `pnpm dev`        | Страница и локальный бот вместе                |
+| `pnpm dev:web`    | Только страница без секретов                   |
+| `pnpm bot:start`  | Только локальный бот                           |
+| `pnpm bot:check`  | Проверка доступа без приёма сообщений          |
+| `pnpm build`      | Проверка TypeScript и сборка страницы в `dist` |
+| `pnpm preview`    | Просмотр собранной страницы                    |
+| `pnpm bot:build`  | Проверка сборки серверного бота без публикации |
+| `pnpm bot:deploy` | Публикация серверного бота в Cloudflare        |
+
+## Проверки
 
 ```bash
 pnpm lint
 pnpm format:check
 pnpm test
 pnpm build
+pnpm bot:build
 pnpm exec playwright install --with-deps
 pnpm test:e2e
 ```
 
-Unit tests cover daily and weekly rounding, workload thresholds and reserve assumptions. Browser tests exercise the controls, keyboard interaction, modal focus, 360 px layout and automated accessibility checks in Chromium, Firefox and WebKit.
+Модульные тесты проверяют расчёты штата, разбор email, запись в таблицу, повторы и обработку ошибок. Браузерные тесты проверяют интерактивы, клавиатуру, модальное окно, раскрытие разделов, экран 360 px и автоматические проверки доступности. В CI настроены Chromium, Firefox и WebKit.
 
-## Rough edges
+## Ограничения
 
-- The model describes daily capacity, not an hour-by-hour staffing schedule. Evening coverage and launch peaks need separate validation.
-- The default 20% reserve is an explicit scenario assumption, not a figure from the brief.
-- Conversion differences between lead types do not prove a causal effect of response speed.
-- Salary, contractor fees and margin are unavailable. The report recommends a pilot and does not claim proven cost savings.
+- Модель оценивает суточную мощность, а не почасовое расписание. Вечернее покрытие и пики запуска нужно проверять отдельно.
+- Резерв 20% – явное допущение сценария, а не исходная цифра задания.
+- Разница конверсий не доказывает причинную связь со скоростью ответа.
+- Зарплаты, комиссия подрядчика и маржа неизвестны. Рекомендация – проверить пилот, без утверждений о доказанной экономии.
+- Во время работы бота не сортируйте и не редактируйте его столбцы A:C. Для анализа используйте отдельный лист. Записывать данные должен один экземпляр бота.
+- Работа бота зависит от доступности Telegram, Google Sheets и лимитов хостинга. При временной ошибке запись повторяется, подтверждение приходит только после сохранения.
 
 ---
 
