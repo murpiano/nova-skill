@@ -6,6 +6,8 @@ export default tseslint.config(
   {
     ignores: [
       'dist',
+      '.wrangler',
+      '.secrets',
       '.prerender',
       'node_modules',
       '.playwright-mcp',
